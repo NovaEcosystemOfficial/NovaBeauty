@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Bell, ChevronRight } from "lucide-react";
 import { SubpageHeader } from "@/components/layout/SubpageHeader";
 import { Card } from "@/components/ui/Card";
+import { DataExportPanel } from "@/components/studio/DataExportPanel";
+import { BookingSettingsPanel } from "@/components/booking/BookingSettingsPanel";
 import { hasFirebaseVapidKey, isMessagingAvailable } from "@/lib/firebase/messaging";
 import { routes } from "@/lib/constants/routes";
 import { getAppPreferences, saveAppPreferences, type AppPreferences } from "@/lib/utils/app-preferences";
@@ -112,6 +114,8 @@ export function AppSettings() {
             <ChevronRight className="size-4 shrink-0 text-beauty-subtle" aria-hidden="true" />
           </Card>
         </Link>
+        <BookingSettingsPanel />
+        <DataExportPanel />
       </section>
     </div>
   );

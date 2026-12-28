@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Bell, Boxes, Settings2, Store } from "lucide-react";
+import { BarChart3, Bell, Boxes, Crown, Download, Settings2, Store, Users } from "lucide-react";
 import { routes } from "@/lib/constants/routes";
 
 export type StudioHubSectionTone = "primary" | "gold" | "mint" | "lavender";
@@ -39,6 +39,38 @@ export const studioHubActiveSections: StudioHubSection[] = [
     tone: "mint"
   },
   {
+    id: "statistiche",
+    title: "Statistiche",
+    description: "Incassi, appuntamenti e andamento mensile.",
+    href: routes.statistics,
+    icon: BarChart3,
+    tone: "mint"
+  },
+  {
+    id: "backup-esportazioni",
+    title: "Backup ed esportazioni",
+    description: "Scarica backup JSON e CSV dei dati.",
+    href: routes.studioSettings,
+    icon: Download,
+    tone: "mint"
+  },
+  {
+    id: "operatori",
+    title: "Operatori",
+    description: "Team, inviti, ruoli e permessi.",
+    href: routes.studioOperatori,
+    icon: Users,
+    tone: "lavender"
+  },
+  {
+    id: "abbonamento",
+    title: "Abbonamento",
+    description: "Piano Free, prova Premium e stato.",
+    href: routes.studioAbbonamento,
+    icon: Crown,
+    tone: "gold"
+  },
+  {
     id: "impostazioni",
     title: "Impostazioni",
     description: "Preferenze dell'app e configurazione.",
@@ -56,36 +88,6 @@ export type StudioHubFutureSection = {
 };
 
 export const studioHubFutureSections: StudioHubFutureSection[] = [
-  {
-    id: "operatori",
-    title: "Operatori",
-    description: "Gestione del team e dei ruoli.",
-    enabled: false
-  },
-  {
-    id: "statistiche",
-    title: "Statistiche",
-    description: "Andamento dell'attività e report.",
-    enabled: false
-  },
-  {
-    id: "backup",
-    title: "Backup e sincronizzazione",
-    description: "Copie di sicurezza e sincronizzazione dati.",
-    enabled: false
-  },
-  {
-    id: "abbonamento",
-    title: "Abbonamento",
-    description: "Piano, fatturazione e rinnovi.",
-    enabled: false
-  },
-  {
-    id: "esportazioni",
-    title: "Esportazioni",
-    description: "Esportazione dati e report.",
-    enabled: false
-  },
   {
     id: "integrazioni",
     title: "Integrazioni",

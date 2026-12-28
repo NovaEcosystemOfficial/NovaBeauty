@@ -51,6 +51,7 @@ type AppointmentFormState = {
   price: string;
   notes: string;
   status: AppointmentStatus;
+  reminderMinutes: string;
 };
 
 const emptyForm: AppointmentFormState = {
@@ -62,7 +63,8 @@ const emptyForm: AppointmentFormState = {
   durationMinutes: "60",
   price: "0",
   notes: "",
-  status: "Prenotato"
+  status: "Prenotato",
+  reminderMinutes: "1440"
 };
 
 const statuses: AppointmentStatus[] = ["Prenotato", "Confermato", "Completato", "Annullato"];
@@ -105,7 +107,8 @@ function appointmentToForm(appointment: AppointmentItem): AppointmentFormState {
     durationMinutes: String(appointment.durationMinutes),
     price: String(appointment.price),
     notes: appointment.notes ?? "",
-    status: appointment.status
+    status: appointment.status,
+    reminderMinutes: String(appointment.reminderMinutes ?? 0)
   };
 }
 
@@ -251,6 +254,7 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
       durationMinutes,
       notes: form.notes.trim() || null,
       status: form.status,
+      reminderMinutes: Number(form.reminderMinutes || 0),
       updatedAt: serverTimestamp()
     };
 
@@ -264,7 +268,6 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
         await setDoc(appointmentRef, {
           ...appointmentPayload,
           syncId: appointmentRef.id,
-          reminderMinutes: 0,
           notificationIdentifier: null,
           createdAt: serverTimestamp()
         });
@@ -430,6 +433,17 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
               <FormField label="Data" name="date" type="date" value={form.date} onChange={(event) => updateField("date", event.target.value)} required />
               <FormField label="Ora" name="startTime" type="time" value={form.startTime} onChange={(event) => updateField("startTime", event.target.value)} required />
               <FormField label="Durata minuti" name="durationMinutes" type="number" min={15} step={15} value={form.durationMinutes} onChange={(event) => updateField("durationMinutes", event.target.value)} required />
+              <label className="block space-y-2 text-[15px] font-medium">
+                <span>Promemoria</span>
+                <select className="h-11 w-full rounded-beauty border border-beauty-border bg-beauty-card px-3 text-beauty-text outline-none" value={form.reminderMinutes} onChange={(event) => updateField("reminderMinutes", event.target.value)}>
+                  <option value="0">Nessun promemoria</option>
+                  <option value="60">1 ora prima</option>
+                  <option value="180">3 ore prima</option>
+                  <option value="1440">1 giorno prima</option>
+                  <option value="2880">2 giorni prima</option>
+                </select>
+                <span className="block text-[12px] font-normal text-beauty-muted">Preferenza salvata sull&apos;appuntamento; l&apos;invio automatico richiede il servizio promemoria server.</span>
+              </label>
               <FormField label="Prezzo" name="price" type="number" min={0} step="0.01" value={form.price} onChange={(event) => updateField("price", event.target.value)} />
             </div>
             <TextAreaField label="Note" name="notes" value={form.notes} onChange={(event) => updateField("notes", event.target.value)} />
@@ -470,7 +484,7 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
                     {formatDate(appointment.date)} - {appointment.startTime}-{appointment.endTime} - {appointment.serviceName}
                   </p>
                   <p className="mt-1 text-[12px] text-beauty-subtle">
-                    {appointment.durationMinutes} min - {formatCurrency(appointment.price)} - {appointment.notes ?? "Nessuna nota"}
+                    {appointment.durationMinutes} min - {formatCurrency(appointment.price)} - {appointment.reminderMinutes ? `Promemoria ${appointment.reminderMinutes >= 1440 ? `${appointment.reminderMinutes / 1440} giorno/i prima` : `${appointment.reminderMinutes} minuti prima`}` : "Promemoria disattivato"} - {appointment.notes ?? "Nessuna nota"}
                   </p>
                 </div>
               </div>

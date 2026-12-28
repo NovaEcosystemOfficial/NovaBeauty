@@ -21,6 +21,8 @@ export const routes = {
   studioMagazzinoDaOrdinare: "/studio/magazzino/da-ordinare",
   studioMagazzinoMovimenti: "/studio/magazzino/movimenti",
   studioSettings: "/studio/settings",
+  studioOperatori: "/studio/operatori",
+  studioAbbonamento: "/studio/abbonamento",
   notifications: "/notifications",
   profile: "/profile"
 } as const;
