@@ -6,6 +6,10 @@ import {
   completeDemoAppointment,
   demoRolePermissions,
   employeeNotificationPreview,
+  clampDemoIntroStep,
+  demoRoleFromIntroChoice,
+  markDemoIntroSeen,
+  shouldShowDemoIntro,
   createDemoState,
   findDemoAppointmentConflict,
   getDemoClientsToRecall,
@@ -58,7 +62,9 @@ describe("demo NovaBeauty", () => {
       ]
     };
     const migrated = migrateDemoState(v1);
-    expect(migrated?.version).toBe(5);
+    expect(migrated?.version).toBe(6);
+    expect(migrated?.introSeen).toBe(false);
+    expect(shouldShowDemoIntro(migrated!)).toBe(true);
     expect(migrated?.clients[0].name).toBe("Anna Verdi");
     expect(migrated?.appointments[0].notes).toBe("");
     expect(migrated?.products.length).toBeGreaterThan(0);
@@ -88,7 +94,9 @@ describe("demo NovaBeauty", () => {
       ]
     };
     const migrated = migrateDemoState(v3);
-    expect(migrated?.version).toBe(5);
+    expect(migrated?.version).toBe(6);
+    expect(migrated?.introSeen).toBe(false);
+    expect(shouldShowDemoIntro(migrated!)).toBe(true);
     expect(migrated?.business.mode).toBe("Estetista indipendente");
     expect(migrated?.business.workLocation).toBe("entrambi");
     expect(migrated?.clients[0].name).toBe("Francesca Bianchi");
@@ -284,7 +292,7 @@ describe("demo NovaBeauty", () => {
     expect(completeDemoAppointment(completed, "appointment-10")).toBe(completed);
   });
 
-  it("migra v4 a v5 preservando agenda e aggiungendo ruolo Francesca", () => {
+  it("migra v4 a v6 preservando agenda, ruolo e intro da vedere", () => {
     const v4 = {
       ...createDemoState(new Date("2026-12-29T12:00:00")),
       version: 4,
@@ -299,11 +307,32 @@ describe("demo NovaBeauty", () => {
       })
     };
     const migrated = migrateDemoState(v4);
-    expect(migrated?.version).toBe(5);
+    expect(migrated?.version).toBe(6);
+    expect(migrated?.introSeen).toBe(false);
+    expect(shouldShowDemoIntro(migrated!)).toBe(true);
     expect(migrated?.demoRole).toBeNull();
     expect(migrated?.employeeName).toBe("Francesca");
     expect(migrated?.appointments.find((item) => item.id === "appointment-10")?.room).toBe("Cabina 4");
     expect(migrated?.appointments[0].startedAt).toBeNull();
+  });
+
+  it("gestisce intro, scelta ruolo e flag visto senza perdere dati", () => {
+    const state = createDemoState(new Date("2026-12-29T12:00:00"));
+    expect(state.version).toBe(6);
+    expect(shouldShowDemoIntro(state)).toBe(true);
+    expect(clampDemoIntroStep(-2)).toBe(0);
+    expect(clampDemoIntroStep(1)).toBe(1);
+    expect(clampDemoIntroStep(99)).toBe(2);
+    expect(demoRoleFromIntroChoice("alone")).toBe("independent");
+    expect(demoRoleFromIntroChoice("center")).toBe("owner");
+    expect(demoRoleFromIntroChoice("employee")).toBe("employee");
+    const seen = markDemoIntroSeen({ ...state, demoRole: "owner" });
+    expect(seen.introSeen).toBe(true);
+    expect(seen.demoRole).toBe("owner");
+    expect(seen.appointments).toBe(state.appointments);
+    expect(markDemoIntroSeen(seen)).toBe(seen);
+    expect(migrateDemoState({ ...state, version: 5, introSeen: undefined, demoRole: "employee" })?.introSeen).toBe(false);
+    expect(migrateDemoState({ ...seen, version: 6 })?.introSeen).toBe(true);
   });
 
   it("abilita la demo solo con flag esplicito", () => {

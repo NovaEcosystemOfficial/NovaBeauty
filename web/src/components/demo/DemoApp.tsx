@@ -14,6 +14,8 @@ import {
   getDemoClientsToRecall,
   getDemoPackageAlerts,
   getNextDemoAppointment,
+  markDemoIntroSeen,
+  shouldShowDemoIntro,
   packageRemainingSessions,
   parseDemoState,
   searchDemoClients,
@@ -28,7 +30,7 @@ import {
   type DemoWorkLocation
 } from "@/lib/demo/demo-data";
 import { DemoInventory, DemoServiceRecipeEditor } from "@/components/demo/DemoInventory";
-import { DemoEmployeeView, DemoRoleWizard } from "@/components/demo/DemoRoleExperience";
+import { DemoEmployeeView, DemoIntro, DemoRoleWizard } from "@/components/demo/DemoRoleExperience";
 import { planServiceConsumption, serviceMargin } from "@/lib/magazzino/inventory";
 import { appointmentEndTime } from "@/lib/scheduling/appointment-conflicts";
 import { routes } from "@/lib/constants/routes";
@@ -141,9 +143,11 @@ export function DemoApp() {
 
   const [pendingCompletionId, setPendingCompletionId] = useState<string | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [introOpen, setIntroOpen] = useState(false);
   const [employeeFallbackState, setEmployeeFallbackState] = useState<DemoState>(() => {
     const fresh = createDemoState();
     fresh.demoRole = "employee";
+    fresh.introSeen = true;
     fresh.onboardingCompleted = true;
     return fresh;
   });
@@ -170,7 +174,8 @@ export function DemoApp() {
       setPackageClient(saved.clients[0]?.id ?? "");
       setPackageService(saved.services[0]?.id ?? "");
     }
-    setWizardOpen(!saved?.demoRole);
+    setIntroOpen(!saved || shouldShowDemoIntro(saved));
+    setWizardOpen(Boolean(saved?.introSeen && !saved.demoRole));
     setHydrated(true);
   }, []);
 
@@ -592,6 +597,7 @@ export function DemoApp() {
     fresh.onboardingCompleted = true;
     fresh.business = state.business;
     fresh.demoRole = state.demoRole;
+    fresh.introSeen = state.introSeen;
     fresh.employeeName = state.employeeName;
     setState(fresh);
     setAppointmentClient(fresh.clients[0].id);
@@ -600,13 +606,28 @@ export function DemoApp() {
     announce("Dati demo estetici ripristinati, mantenendo il tuo setup.");
   }
 
+  function completeDemoIntro() {
+    setState((current) => markDemoIntroSeen(current));
+    setIntroOpen(false);
+    setWizardOpen(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function openDemoIntro() {
+    setWizardOpen(false);
+    setIntroOpen(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   function chooseDemoRole(role: DemoRole) {
+    setIntroOpen(false);
     setWizardOpen(false);
     setPendingCompletionId(null);
     setState((current) => {
       const mode = role === "independent" ? "Estetista indipendente" : "Centro estetico";
       return {
         ...current,
+        introSeen: true,
         demoRole: role,
         employeeName: "Francesca",
         onboardingCompleted: role === "employee" ? current.onboardingCompleted : true,
@@ -731,8 +752,8 @@ export function DemoApp() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={secondaryButton} onClick={() => setWizardOpen(true)} aria-expanded={wizardOpen}>
-            Wizard / cambia ruolo
+          <button type="button" className={secondaryButton} onClick={openDemoIntro} aria-expanded={introOpen || wizardOpen}>
+            Intro / cambia ruolo
           </button>
           <Link className={secondaryButton} href={routes.login}>
             Esci dalla demo
@@ -751,20 +772,28 @@ export function DemoApp() {
         </p>
       ) : null}
 
-      {wizardOpen ? <DemoRoleWizard currentRole={state.demoRole} onChoose={chooseDemoRole} /> : null}
+      {introOpen ? <DemoIntro onComplete={completeDemoIntro} /> : null}
 
-      {!wizardOpen && state.demoRole === "employee" ? (
+      {!introOpen && wizardOpen ? (
+        <DemoRoleWizard
+          currentRole={state.demoRole}
+          onChoose={chooseDemoRole}
+          onClose={() => setWizardOpen(false)}
+        />
+      ) : null}
+
+      {!introOpen && !wizardOpen && state.demoRole === "employee" ? (
         <DemoEmployeeView
           state={employeeState}
           usingFallback={useEmployeeFallback}
           onChange={useEmployeeFallback ? setEmployeeFallbackState : setState}
-          onOpenWizard={() => setWizardOpen(true)}
+          onOpenWizard={openDemoIntro}
           announce={announce}
           fail={fail}
         />
       ) : null}
 
-      {!wizardOpen && state.demoRole !== "employee" ? (
+      {!introOpen && !wizardOpen && state.demoRole !== "employee" ? (
         <>
       {!state.onboardingCompleted ? (
         <section className={`${cardClass} mt-6`} aria-labelledby="setup-title">

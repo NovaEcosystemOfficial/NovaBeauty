@@ -100,6 +100,8 @@ export type DemoAppointment = {
   issueNote: string;
 };
 export type DemoRole = "independent" | "owner" | "employee";
+export type DemoIntroChoice = "alone" | "center" | "employee";
+export const DEMO_INTRO_SLIDE_COUNT = 3;
 export type DemoBusiness = {
   name: string;
   mode: "Centro estetico" | "Estetista indipendente";
@@ -111,9 +113,10 @@ export type DemoBusiness = {
   operators: string[];
 };
 export type DemoState = {
-  version: 5;
+  version: 6;
   business: DemoBusiness;
   onboardingCompleted: boolean;
+  introSeen: boolean;
   demoRole: DemoRole | null;
   employeeName: string;
   clients: DemoClient[];
@@ -164,7 +167,8 @@ export function createDemoProducts(base = new Date()): DemoProduct[] {
 
 export function createDemoState(base = new Date()): DemoState {
   return {
-    version: 5,
+    version: 6,
+    introSeen: false,
     demoRole: null,
     employeeName: "Francesca",
     business: {
@@ -429,7 +433,8 @@ export function migrateDemoState(value: unknown): DemoState | null {
       ? [...new Set(value.flatMap((item) => text(item).trim() ? [text(item).trim()] : []))]
       : fallback;
   return {
-    version: 5,
+    version: 6,
+    introSeen: parsed.introSeen === true,
     demoRole: ["independent", "owner", "employee"].includes(text(parsed.demoRole))
       ? (text(parsed.demoRole) as DemoRole)
       : null,
@@ -459,6 +464,26 @@ export function migrateDemoState(value: unknown): DemoState | null {
       packageId: appointment.packageId && packageIds.has(appointment.packageId) ? appointment.packageId : null
     }))
   };
+}
+
+
+export function shouldShowDemoIntro(state: Pick<DemoState, "introSeen">) {
+  return !state.introSeen;
+}
+
+export function markDemoIntroSeen(state: DemoState): DemoState {
+  return state.introSeen ? state : { ...state, introSeen: true };
+}
+
+export function clampDemoIntroStep(step: number) {
+  if (!Number.isFinite(step)) return 0;
+  return Math.max(0, Math.min(DEMO_INTRO_SLIDE_COUNT - 1, Math.trunc(step)));
+}
+
+export function demoRoleFromIntroChoice(choice: DemoIntroChoice): DemoRole {
+  if (choice === "alone") return "independent";
+  if (choice === "center") return "owner";
+  return "employee";
 }
 
 export function suggestedRecallDays(serviceName: string): number | null {
