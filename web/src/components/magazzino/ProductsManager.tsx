@@ -29,6 +29,7 @@ import { useToast } from "@/contexts/ToastContext";
 import { routes } from "@/lib/constants/routes";
 import { db } from "@/lib/firebase/client";
 import { productsPath, suppliersPath } from "@/lib/firebase/paths";
+import { inventoryValue, productAlerts } from "@/lib/magazzino/inventory";
 import type { MagazzinoProductDocument, SupplierDocument } from "@/types/firestore";
 
 type ProductItem = MagazzinoProductDocument & { id: string };
@@ -41,7 +42,10 @@ type ProductFormState = {
   supplierId: string;
   quantity: string;
   minimumQuantity: string;
+  targetQuantity: string;
+  unit: string;
   purchasePrice: string;
+  salePrice: string;
   batchNumber: string;
   expiryDate: string;
   internalCode: string;
@@ -56,7 +60,10 @@ const emptyForm: ProductFormState = {
   supplierId: "",
   quantity: "0",
   minimumQuantity: "0",
+  targetQuantity: "0",
+  unit: "pz",
   purchasePrice: "",
+  salePrice: "",
   batchNumber: "",
   expiryDate: "",
   internalCode: "",
@@ -193,7 +200,10 @@ export function ProductsManager() {
       supplierId: product.supplierId ?? "",
       quantity: String(product.quantity ?? 0),
       minimumQuantity: String(product.minimumQuantity ?? 0),
+      targetQuantity: String(product.targetQuantity ?? Math.max(0, (product.minimumQuantity ?? 0) * 2)),
+      unit: product.unit ?? "pz",
       purchasePrice: typeof product.purchasePrice === "number" ? String(product.purchasePrice) : "",
+      salePrice: typeof product.salePrice === "number" ? String(product.salePrice) : "",
       batchNumber: product.batchNumber ?? "",
       expiryDate: product.expiryDate ?? "",
       internalCode: product.internalCode ?? "",
@@ -226,18 +236,21 @@ export function ProductsManager() {
 
     let quantity = 0;
     let minimumQuantity = 0;
+    let targetQuantity = 0;
 
     try {
       quantity = parseNonNegativeNumber(form.quantity, "La quantita' disponibile");
       minimumQuantity = parseNonNegativeNumber(form.minimumQuantity, "La quantita' minima");
+      targetQuantity = parseNonNegativeNumber(form.targetQuantity, "La quantità obiettivo");
     } catch (validationError) {
       setError(validationError instanceof Error ? validationError.message : "Valori numerici non validi.");
       return;
     }
 
     const purchasePrice = parseOptionalPrice(form.purchasePrice);
-    if (form.purchasePrice.trim() && purchasePrice === null) {
-      setError("Il prezzo di acquisto deve essere un numero valido oppure lasciato vuoto.");
+    const salePrice = parseOptionalPrice(form.salePrice);
+    if ((form.purchasePrice.trim() && purchasePrice === null) || (form.salePrice.trim() && salePrice === null)) {
+      setError("Prezzi acquisto/vendita devono essere numeri validi oppure lasciati vuoti.");
       return;
     }
 
@@ -256,7 +269,10 @@ export function ProductsManager() {
       supplierNameSnapshot: selectedSupplier?.name ?? null,
       quantity,
       minimumQuantity,
+      targetQuantity,
+      unit: form.unit.trim() || "pz",
       purchasePrice,
+      salePrice,
       batchNumber: form.batchNumber.trim() || null,
       expiryDate: form.expiryDate.trim() || null,
       internalCode: form.internalCode.trim() || null,
@@ -320,6 +336,10 @@ export function ProductsManager() {
         backHref={routes.studioMagazzino}
       />
 
+      <Card className="p-4">
+        <p className="text-sm text-beauty-muted">Valore magazzino a costo acquisto</p>
+        <p className="mt-1 text-2xl font-bold">{new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(inventoryValue(products))}</p>
+      </Card>
       <div className="flex flex-wrap gap-2">
         <PrimaryButton type="button" onClick={openNewProductForm} className="h-10 px-3">
           <Plus className="size-4" aria-hidden="true" />
@@ -361,7 +381,14 @@ export function ProductsManager() {
               <FormField label="Quantita' disponibile" type="number" min="0" value={form.quantity} onChange={(event) => updateField("quantity", event.target.value)} />
               <FormField label="Quantita' minima" type="number" min="0" value={form.minimumQuantity} onChange={(event) => updateField("minimumQuantity", event.target.value)} />
             </div>
-            <FormField label="Prezzo acquisto" type="number" min="0" step="0.01" value={form.purchasePrice} onChange={(event) => updateField("purchasePrice", event.target.value)} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField label="Quantità obiettivo" type="number" min="0" step="0.01" value={form.targetQuantity} onChange={(event) => updateField("targetQuantity", event.target.value)} />
+              <FormField label="Unità" value={form.unit} onChange={(event) => updateField("unit", event.target.value)} placeholder="pz, tubetti, ml" />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField label="Costo acquisto" type="number" min="0" step="0.01" value={form.purchasePrice} onChange={(event) => updateField("purchasePrice", event.target.value)} />
+              <FormField label="Prezzo vendita" type="number" min="0" step="0.01" value={form.salePrice} onChange={(event) => updateField("salePrice", event.target.value)} />
+            </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField label="Lotto" value={form.batchNumber} onChange={(event) => updateField("batchNumber", event.target.value)} />
               <FormField label="Scadenza" type="date" value={form.expiryDate} onChange={(event) => updateField("expiryDate", event.target.value)} />
@@ -442,8 +469,10 @@ export function ProductsManager() {
                 </div>
               </div>
               <div className="grid gap-1 text-[13px] text-beauty-muted">
-                <p>Quantità: {product.quantity ?? 0}</p>
+                <p>Quantità: {product.quantity ?? 0} {product.unit ?? "pz"} · soglia {product.minimumQuantity ?? 0} · obiettivo {product.targetQuantity ?? "—"}</p>
                 <p>Fornitore: {product.supplierNameSnapshot || "Non assegnato"}</p>
+                <p>Costo {product.purchasePrice ?? "—"} € · vendita {product.salePrice ?? "—"} €{product.expiryDate ? ` · scadenza ${product.expiryDate}` : ""}</p>
+                {productAlerts(product).length ? <p className="font-semibold text-beauty-danger">{productAlerts(product).map((alert) => alert.label).join(" · ")}</p> : null}
               </div>
             </Card>
           ))}

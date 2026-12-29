@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import {
-  adjustDemoStock,
   calculateDemoStats,
+  completeDemoAppointment,
+  demoProductToInventory,
   createDemoState,
   DEMO_STORAGE_KEY,
   demoAppointmentStatuses,
@@ -19,6 +20,8 @@ import {
   type DemoBusiness,
   type DemoState
 } from "@/lib/demo/demo-data";
+import { DemoInventory, DemoServiceRecipeEditor } from "@/components/demo/DemoInventory";
+import { planServiceConsumption, serviceMargin } from "@/lib/magazzino/inventory";
 import { appointmentEndTime } from "@/lib/scheduling/appointment-conflicts";
 import { routes } from "@/lib/constants/routes";
 
@@ -104,12 +107,7 @@ export function DemoApp() {
   const [serviceDuration, setServiceDuration] = useState("60");
   const [servicePrice, setServicePrice] = useState("45");
 
-  const [productName, setProductName] = useState("");
-  const [productQuantity, setProductQuantity] = useState("5");
-  const [productThreshold, setProductThreshold] = useState("2");
-  const [productUnit, setProductUnit] = useState("pz");
-  const [stockAmounts, setStockAmounts] = useState<Record<string, string>>({});
-
+  const [pendingCompletionId, setPendingCompletionId] = useState<string | null>(null);
   useEffect(() => {
     const saved = parseDemoState(window.localStorage.getItem(DEMO_STORAGE_KEY));
     if (saved) {
@@ -253,7 +251,9 @@ export function DemoApp() {
             date: appointmentDate,
             time: appointmentTime,
             status: "Prenotato",
-            notes: appointmentNotes.trim()
+            notes: appointmentNotes.trim(),
+            stockDeductedAt: null,
+            productCostSnapshot: null
           }
         ]
       }));
@@ -275,6 +275,11 @@ export function DemoApp() {
   }
 
   function updateStatus(id: string, status: DemoAppointmentStatus) {
+    if (status === "Completato") {
+      setPendingCompletionId(id);
+      announce("Controlla i prodotti da scaricare e conferma il completamento.");
+      return;
+    }
     setState((current) => ({
       ...current,
       appointments: current.appointments.map((appointment) =>
@@ -282,6 +287,17 @@ export function DemoApp() {
       )
     }));
     announce(`Stato aggiornato: ${status}.`);
+  }
+
+  function confirmCompletion() {
+    if (!pendingCompletionId) return;
+    try {
+      setState(completeDemoAppointment(state, pendingCompletionId));
+      setPendingCompletionId(null);
+      announce("Appuntamento completato e prodotti scaricati una sola volta.");
+    } catch (completionError) {
+      fail(completionError instanceof Error ? completionError.message : "Completamento non riuscito.");
+    }
   }
 
   function saveService(event: FormEvent) {
@@ -309,7 +325,7 @@ export function DemoApp() {
         ...current,
         services: [
           ...current.services,
-          { id, name: serviceName.trim(), durationMinutes: Math.round(duration), price }
+          { id, name: serviceName.trim(), durationMinutes: Math.round(duration), price, consumptions: [] }
         ]
       }));
       setAppointmentService(id);
@@ -319,40 +335,6 @@ export function DemoApp() {
     setServiceName("");
     setServiceDuration("60");
     setServicePrice("45");
-  }
-
-  function addProduct(event: FormEvent) {
-    event.preventDefault();
-    const quantity = Number(productQuantity);
-    const threshold = Number(productThreshold);
-    if (productName.trim().length < 2) return fail("Inserisci il nome del prodotto.");
-    if (!Number.isInteger(quantity) || quantity < 0 || !Number.isInteger(threshold) || threshold < 0) {
-      return fail("Quantità e soglia devono essere numeri interi non negativi.");
-    }
-    setState((current) => ({
-      ...current,
-      products: [
-        ...current.products,
-        {
-          id: `product-${Date.now()}`,
-          name: productName.trim(),
-          quantity,
-          threshold,
-          unit: productUnit.trim() || "pz"
-        }
-      ]
-    }));
-    setProductName("");
-    announce("Prodotto aggiunto al magazzino demo.");
-  }
-
-  function changeStock(productId: string, direction: 1 | -1) {
-    const amount = Number(stockAmounts[productId] ?? "1");
-    if (!Number.isInteger(amount) || amount <= 0) return fail("Inserisci una quantità intera maggiore di zero.");
-    const next = adjustDemoStock(state, productId, amount * direction);
-    if (!next) return fail("Scarico non possibile: quantità insufficiente in magazzino.");
-    setState(next);
-    announce(direction > 0 ? "Carico registrato." : "Scarico registrato.");
   }
 
   function resetDemo() {
@@ -383,6 +365,10 @@ export function DemoApp() {
               {end ? `–${end}` : ""} · {money(service.price)}
             </p>
             {appointment.notes ? <p className="mt-2 text-sm">{appointment.notes}</p> : null}
+            <p className="mt-2 text-sm text-beauty-muted">
+              Costo prodotti {money(appointment.productCostSnapshot ?? serviceMargin(service.price, service.consumptions, state.products.map(demoProductToInventory)).productCost)}
+              {appointment.stockDeductedAt ? " · scarico già registrato" : ""}
+            </p>
           </div>
           <span className="rounded-full bg-beauty-secondary px-3 py-1 text-sm font-semibold">{appointment.status}</span>
         </div>
@@ -484,6 +470,37 @@ export function DemoApp() {
           </form>
         </section>
       ) : null}
+
+      {pendingCompletionId ? (() => {
+        const appointment = state.appointments.find((item) => item.id === pendingCompletionId);
+        const service = appointment ? serviceById.get(appointment.serviceId) : undefined;
+        const plan = service ? planServiceConsumption(service.consumptions, state.products.map(demoProductToInventory)) : null;
+        return (
+          <section className={`${cardClass} mt-6 border-beauty-primary/50`} aria-labelledby="complete-title">
+            <h2 id="complete-title" className="text-xl font-bold">Conferma completamento e scarico prodotti</h2>
+            {service && plan ? (
+              <>
+                <p className="mt-2 text-beauty-muted">{service.name} · costo prodotti {money(plan.totalCost)} · margine indicativo {money(service.price - plan.totalCost)}</p>
+                {plan.lines.length ? (
+                  <ul className="mt-3 space-y-2">
+                    {plan.lines.map((line) => (
+                      <li key={line.product.id} className="rounded-beauty bg-beauty-card px-4 py-3">
+                        {line.product.name}: scarico {line.quantity} {line.unit} · disponibili {line.product.quantity} · costo {money(line.totalCost)}
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="mt-3 text-beauty-muted">Nessun prodotto collegato a questo servizio.</p>}
+                {!plan.ok ? <p className="mt-3 font-semibold text-beauty-danger" role="alert">Giacenza insufficiente: carica i prodotti o modifica la ricetta prima di completare.</p> : null}
+              </>
+            ) : <p className="mt-2 text-beauty-danger">Servizio non trovato.</p>}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button className={primaryButton} type="button" disabled={!plan?.ok} onClick={confirmCompletion}>Completa e scarica prodotti</button>
+              <button className={secondaryButton} type="button" onClick={() => setPendingCompletionId(null)}>Annulla</button>
+              <button className={secondaryButton} type="button" onClick={() => setTab("magazzino")}>Vai al magazzino</button>
+            </div>
+          </section>
+        );
+      })() : null}
 
       <nav
         className="sticky top-3 z-10 mt-6 grid grid-cols-3 gap-1 rounded-beauty-lg border border-beauty-border bg-beauty-surface/95 p-1 shadow-beauty-soft backdrop-blur sm:grid-cols-6"
@@ -712,69 +729,22 @@ export function DemoApp() {
                 >
                   Modifica prezzo / durata
                 </button>
+                <DemoServiceRecipeEditor state={state} setState={setState} serviceId={service.id} announce={announce} fail={fail} />
               </article>
             ))}
           </div>
         </section>
       ) : null}
 
-      {tab === "magazzino" ? (
-        <section className="mt-6 space-y-5">
-          {lowStock.length ? (
-            <p className="rounded-beauty border border-beauty-danger/40 bg-beauty-danger/10 px-4 py-3 font-medium" role="alert">
-              Attenzione: {lowStock.length} prodott{lowStock.length === 1 ? "o è" : "i sono"} sotto la soglia minima.
-            </p>
-          ) : null}
-          <form className={`${cardClass} grid gap-4 sm:grid-cols-2 lg:grid-cols-4`} onSubmit={addProduct}>
-            <h2 className="text-xl font-bold sm:col-span-2 lg:col-span-4">Nuovo prodotto</h2>
-            <Field label="Nome"><input className={inputClass} value={productName} onChange={(event) => setProductName(event.target.value)} placeholder="Es. Guanti monouso" required /></Field>
-            <Field label="Quantità"><input className={inputClass} type="number" min="0" step="1" value={productQuantity} onChange={(event) => setProductQuantity(event.target.value)} required /></Field>
-            <Field label="Soglia alert"><input className={inputClass} type="number" min="0" step="1" value={productThreshold} onChange={(event) => setProductThreshold(event.target.value)} required /></Field>
-            <Field label="Unità"><input className={inputClass} value={productUnit} onChange={(event) => setProductUnit(event.target.value)} placeholder="pz, tubetti, ml" /></Field>
-            <button className={`${primaryButton} sm:col-span-2 lg:col-span-4`} type="submit">Aggiungi prodotto</button>
-          </form>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {state.products.map((product) => {
-              const isLow = product.quantity <= product.threshold;
-              return (
-                <article key={product.id} className={`${cardClass} ${isLow ? "border-beauty-danger/50" : ""}`}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <h3 className="text-lg font-bold">{product.name}</h3>
-                      <p className="mt-1 text-sm text-beauty-muted">Soglia minima: {product.threshold} {product.unit}</p>
-                    </div>
-                    <p className={`text-3xl font-bold ${isLow ? "text-beauty-danger" : ""}`}>
-                      {product.quantity}<span className="ml-1 text-sm font-semibold">{product.unit}</span>
-                    </p>
-                  </div>
-                  {isLow ? <p className="mt-3 font-semibold text-beauty-danger">Da riordinare</p> : null}
-                  <div className="mt-4 grid grid-cols-[1fr_auto_auto] gap-2">
-                    <label className="sr-only" htmlFor={`stock-${product.id}`}>Quantità movimento {product.name}</label>
-                    <input
-                      id={`stock-${product.id}`}
-                      className={inputClass}
-                      type="number"
-                      min="1"
-                      step="1"
-                      value={stockAmounts[product.id] ?? "1"}
-                      onChange={(event) => setStockAmounts((current) => ({ ...current, [product.id]: event.target.value }))}
-                    />
-                    <button className={secondaryButton} type="button" onClick={() => changeStock(product.id, 1)}>Carico</button>
-                    <button className={secondaryButton} type="button" onClick={() => changeStock(product.id, -1)}>Scarico</button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </section>
-      ) : null}
-
+      {tab === "magazzino" ? <DemoInventory state={state} setState={setState} announce={announce} fail={fail} /> : null}
       {tab === "statistiche" ? (
         <section className="mt-6 space-y-5">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <article className={cardClass}><p className="text-beauty-muted">Incasso completato</p><p className="mt-2 text-3xl font-bold">{money(stats.revenue)}</p></article>
             <article className={cardClass}><p className="text-beauty-muted">Previsto totale</p><p className="mt-2 text-3xl font-bold">{money(stats.expectedRevenue)}</p><p className="mt-1 text-sm text-beauty-muted">Completato + prenotato/confermato</p></article>
             <article className={cardClass}><p className="text-beauty-muted">Scontrino medio</p><p className="mt-2 text-3xl font-bold">{money(stats.averageTicket)}</p></article>
+            <article className={cardClass}><p className="text-beauty-muted">Costo prodotti completati</p><p className="mt-2 text-3xl font-bold">{money(stats.productCostCompleted)}</p><p className="mt-1 text-sm text-beauty-muted">Margine lordo indicativo {money(stats.revenue - stats.productCostCompleted)}</p></article>
+            <article className={cardClass}><p className="text-beauty-muted">Valore magazzino</p><p className="mt-2 text-3xl font-bold">{money(stats.inventoryValue)}</p><p className="mt-1 text-sm text-beauty-muted">{stats.inventoryAlertCount} alert scorte/scadenze</p></article>
             <article className={cardClass}><p className="text-beauty-muted">No-show</p><p className="mt-2 text-3xl font-bold">{stats.noShowCount}</p><p className="mt-1 text-sm text-beauty-muted">{Math.round(stats.noShowRate * 100)}% degli appuntamenti conclusi</p></article>
           </div>
           <article className={cardClass}>
@@ -791,7 +761,7 @@ export function DemoApp() {
             <h2 className="text-xl font-bold">Lettura rapida</h2>
             <ul className="mt-3 list-disc space-y-2 pl-5 text-beauty-muted">
               <li>Oggi hai previsto {money(stats.expectedToday)} e completato {money(stats.completedTodayRevenue)}.</li>
-              <li>Hai {recalls.length} clienti da richiamare e {lowStock.length} prodotti da controllare.</li>
+              <li>Hai {recalls.length} clienti da richiamare, {lowStock.length} prodotti sotto soglia e {stats.inventoryAlertCount} alert magazzino totali.</li>
               <li>I no-show non vengono conteggiati come incasso previsto.</li>
             </ul>
           </article>

@@ -11,11 +11,11 @@ Ambito: solo `web/`. App iOS SwiftUI e Android non sono oggetto di questo piano.
 | Autenticazione | Presente | Email/password, registrazione, reset, logout, route guard. Mancano verifica email, cambio password in-app, cancellazione account. |
 | Clienti | Presente | CRUD, ricerca/segmenti, import contatti/vCard, scheda. |
 | Diario e foto | Presente | Voci e foto prima/dopo su Storage. Da rafforzare privacy/consensi/retention. |
-| Servizi | Presente | CRUD, prezzo, durata, categoria, attivo. |
-| Appuntamenti | Presente | CRUD, conflitti client-side, stati, duplicazione, preferenza promemoria salvata. |
+| Servizi | Migliorati in branch | CRUD, prezzo, durata, categoria, attivo, ricetta prodotti consumati, costo prodotti e margine indicativo. |
+| Appuntamenti | Migliorati in branch | CRUD, conflitti client-side, stati, duplicazione, promemoria; completamento Firestore transazionale con scarico ricetta e protezione doppio scarico, da collaudare su Firebase test. |
 | Dashboard | Presente | Dati Firestore realtime e incasso giornaliero completato. |
 | Statistiche | Completate in branch | Mensili: incasso, ticket medio, stati, grafico giornaliero, top servizi/clienti. |
-| Magazzino | Migliorato in branch | Prodotti, fornitori, da ordinare, movimenti carico/scarico/correzione con transazione. |
+| Magazzino professionale | Implementato in branch | Prodotti con marca/categoria/unità/costi/prezzo vendita/fornitore/scadenza/barcode/soglia/obiettivo; movimenti tipizzati e tracciati; ricette servizio; riordino per fornitore con quantità consigliata, totale e messaggi; alert scorte/scadenze; valore magazzino. Demo: CRUD prodotti/fornitori, inventario rapido, CSV import/export e barcode con fallback. |
 | Notifiche | Parziale | Centro in-app, token FCM, push di test admin. Manca invio promemoria schedulato. |
 | Backup/export | Completato in branch | Backup JSON e CSV clienti/appuntamenti da Impostazioni. Foto diario escluse. |
 | PWA | Presente | Manifest standalone, icone 192/512/maskable/apple-touch, service worker, offline fallback, install prompt. |
@@ -23,7 +23,7 @@ Ambito: solo `web/`. App iOS SwiftUI e Android non sono oggetto di questo piano.
 | Promemoria automatici | Backend implementato, da schedulare | Endpoint protetto da `CRON_SECRET`, selezione scadenze, claim idempotente, retry 5/15/60 minuti e invio FCM ai dispositivi del titolare. Servono credenziali Admin e cron. |
 | Operatori/ruoli | Gestione implementata, accesso da abilitare | Inviti, ruoli, attivazione/disattivazione e rimozione salvati nel centro. Accesso condiviso richiede membership e regole multi-utente. |
 | Abbonamento | Piani/trial/webhook implementati, pagamenti non attivi | Free, prova Premium 14 giorni, stato e webhook Stripe con firma verificata. Servono provider, prezzi, checkout e fatturazione. |
-| Demo Preview | Completata in branch, solo locale | Attiva solo con `NEXT_PUBLIC_DEMO_MODE=true`. Setup guidato, dashboard operativa, agenda con filtri/conflitti/spostamento/stato Non presentato, ricerca clienti, servizi modificabili, magazzino con alert, statistiche previsto/completato/no-show e link WhatsApp precompilato aperto dall’utente. Dati in `localStorage`, migrazione v1→v2, nessun Firebase e nessun invio automatico. |
+| Demo Preview | Completata in branch, solo locale | Attiva solo con `NEXT_PUBLIC_DEMO_MODE=true`. Setup guidato, dashboard operativa, agenda con filtri/conflitti/spostamento/stato Non presentato, ricerca clienti, servizi modificabili, magazzino professionale con ricette, scarico al completamento, inventario, riordini, CSV e barcode; statistiche con costi/margini e link WhatsApp precompilato aperto dall’utente. Dati in `localStorage`, migrazione v1/v2→v3, nessun Firebase e nessun invio automatico. |
 
 ## Sicurezza e isolamento dati
 
@@ -36,10 +36,10 @@ Ambito: solo `web/`. App iOS SwiftUI e Android non sono oggetto di questo piano.
 
 ## Verifiche eseguite in branch
 
-- Vitest: 9 file, 39 test passati il 29 dicembre 2026.
+- Vitest: 10 file, 48 test passati il 29 dicembre 2026, inclusi magazzino professionale, ricette, doppio scarico, riordini, scadenze, inventario, CSV e migrazione demo v3.
 - ESLint: passato.
 - TypeScript `tsc --noEmit`: passato.
-- Build Next.js produzione con env Firebase finte locali e `NEXT_PUBLIC_DEMO_MODE=true`: passata, 29 pagine; `/demo` 7,15 kB, First Load JS 119 kB.
+- Build Next.js produzione con env Firebase finte locali e `NEXT_PUBLIC_DEMO_MODE=true`: passata, 29 pagine; `/demo` 12,9 kB, First Load JS 129 kB.
 - Server locale: login, manifest, service worker e icona 512 verificati via HTTP.
 - Non verificati: Firebase reale, installazione su iPhone/Android fisici, screenshot responsive su device, pagamenti, invio promemoria.
 
@@ -68,3 +68,11 @@ Ambito: solo `web/`. App iOS SwiftUI e Android non sono oggetto di questo piano.
 La demo Preview è uno strumento di prova e vendita: usa dati di esempio persistiti nel browser del dispositivo e non legge/scrive Firestore, Storage o Auth. Il pulsante WhatsApp apre soltanto un messaggio precompilato; l’invio resta un’azione manuale dell’utente. Le funzioni reali restano quelle collegate a Firebase e richiedono collaudo con progetto di test prima del lancio. La logica di conflitto appuntamenti è condivisa tra demo e agenda reale tramite `src/lib/scheduling/appointment-conflicts.ts`.
 
 La proposta di hardening Firebase è documentata in `web/docs/FIREBASE_RULES_PROPOSAL.md`; non è stata applicata né deployata.
+
+
+## Magazzino professionale — note tecniche
+
+- Logica pura condivisa in `src/lib/magazzino/inventory.ts`: consumi servizio, costo/margine, alert, valore, riordino per fornitore, differenze inventario, CSV prodotti/ordini.
+- Demo v3: prodotti/fornitori/movimenti locali, ricette modificabili, conferma scarico al completamento, blocco giacenza insufficiente, anti-doppio-scarico, inventario rapido, ordini WhatsApp/email precompilati, import CSV con anteprima/errori, export CSV reali e scansione barcode tramite `BarcodeDetector`/camera solo se supportata dal browser, con fallback manuale.
+- App reale: campi Firestore opzionali e compatibili (`unit`, `targetQuantity`, `salePrice`, `ServiceDocument.consumptions`, metadati movimento, `stockDeductedAt`, `productCostSnapshot`). Il completamento usa `src/lib/firebase/complete-appointment.ts` in transazione: stato, prodotti, movimenti e statistiche cliente; se già completato con scarico registrato non ripete lo scarico.
+- Limite: transazione reale, regole e dati esistenti non sono stati collaudati contro Firebase test/produzione in questa iterazione. Prima del lancio servono emulator/test account, verifica concorrenza e migrazione dati reali.

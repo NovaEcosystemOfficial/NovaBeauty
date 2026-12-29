@@ -89,6 +89,13 @@ export type DiarioEntryDocument = {
   updatedAt: Timestamp;
 };
 
+export type ServiceConsumptionDocument = {
+  productId: string;
+  productNameSnapshot?: string | null;
+  quantity: number;
+  unit?: string | null;
+};
+
 export type ServiceDocument = {
   ownerId: string;
   syncId: string;
@@ -98,6 +105,7 @@ export type ServiceDocument = {
   durationMinutes: number | null;
   description: string | null;
   active: boolean;
+  consumptions?: ServiceConsumptionDocument[];
   source: "manual" | "template";
   templateId: string | null;
   createdAt: Timestamp;
@@ -126,7 +134,10 @@ export type MagazzinoProductDocument = {
   supplierNameSnapshot?: string | null;
   quantity: number;
   minimumQuantity: number;
+  targetQuantity?: number | null;
+  unit?: string | null;
   purchasePrice?: number | null;
+  salePrice?: number | null;
   batchNumber?: string | null;
   expiryDate?: string | null;
   internalCode?: string | null;
@@ -153,7 +164,17 @@ export type SupplierDocument = {
   updatedAt: Timestamp;
 };
 
-export type StockMovementType = "carico" | "scarico" | "correzione";
+export type StockMovementType =
+  | "carico"
+  | "scarico"
+  | "correzione"
+  | "carico_fornitore"
+  | "consumo_servizio"
+  | "correzione_inventario"
+  | "rottura"
+  | "scadenza"
+  | "reso_fornitore"
+  | "scarico_manuale";
 
 export type StockMovementDocument = {
   ownerId: string;
@@ -163,6 +184,11 @@ export type StockMovementDocument = {
   productId: string;
   productNameSnapshot: string;
   quantity: number;
+  quantityBefore?: number | null;
+  quantityAfter?: number | null;
+  unit?: string | null;
+  reason?: string | null;
+  referenceId?: string | null;
   operatorName?: string | null;
   notes?: string | null;
   createdAt: Timestamp;
@@ -184,6 +210,8 @@ export type AppointmentDocument = {
   notes: string | null;
   status: "Prenotato" | "Confermato" | "Completato" | "Annullato";
   reminderMinutes: number;
+  stockDeductedAt?: Timestamp | null;
+  productCostSnapshot?: number | null;
   notificationIdentifier: string | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;

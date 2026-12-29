@@ -25,6 +25,7 @@ import { useToast } from "@/contexts/ToastContext";
 import { routes } from "@/lib/constants/routes";
 import { db } from "@/lib/firebase/client";
 import { productsPath, stockMovementsPath } from "@/lib/firebase/paths";
+import { inventoryMovementLabels } from "@/lib/magazzino/inventory";
 import { calculateStockAfterMovement, stockMovementLabel } from "@/lib/magazzino/stock-movements";
 import type {
   MagazzinoProductDocument,
@@ -36,8 +37,8 @@ type ProductItem = MagazzinoProductDocument & { id: string };
 type MovementItem = StockMovementDocument & { id: string };
 
 function movementIcon(type: StockMovementType) {
-  if (type === "carico") return ArrowUpCircle;
-  if (type === "scarico") return ArrowDownCircle;
+  if (type === "carico" || type === "carico_fornitore") return ArrowUpCircle;
+  if (type !== "correzione" && type !== "correzione_inventario") return ArrowDownCircle;
   return RefreshCcw;
 }
 
@@ -51,7 +52,7 @@ export function StockMovementsManager() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [productId, setProductId] = useState("");
-  const [type, setType] = useState<StockMovementType>("carico");
+  const [type, setType] = useState<StockMovementType>("carico_fornitore");
   const [quantity, setQuantity] = useState("1");
   const [notes, setNotes] = useState("");
 
@@ -143,6 +144,11 @@ export function StockMovementsManager() {
           productId: selectedProduct.id,
           productNameSnapshot: product.name,
           quantity: parsedQuantity,
+          quantityBefore: product.quantity || 0,
+          quantityAfter: nextQuantity,
+          unit: product.unit ?? "pz",
+          reason: notes.trim() || stockMovementLabel(type),
+          referenceId: null,
           operatorName: user.displayName || null,
           notes: notes.trim() || null,
           createdAt: serverTimestamp(),
@@ -171,7 +177,7 @@ export function StockMovementsManager() {
     <div className="space-y-5">
       <SubpageHeader
         title="Movimenti"
-        subtitle="Carichi, scarichi e correzioni di magazzino."
+        subtitle="Carichi fornitore, consumi, inventario, rotture, scadenze e resi."
         backHref={routes.studioMagazzino}
       />
 
@@ -179,7 +185,7 @@ export function StockMovementsManager() {
         <div>
           <h2 className="text-[18px] font-bold text-beauty-text">Nuovo movimento</h2>
           <p className="mt-1 text-[13px] text-beauty-muted">
-            Per la correzione inserisci la nuova quantità totale presente in magazzino.
+            Per la correzione inventario inserisci la nuova quantità totale contata.
           </p>
         </div>
         <form className="space-y-4" onSubmit={handleSubmit}>
@@ -207,28 +213,28 @@ export function StockMovementsManager() {
                 value={type}
                 onChange={(event) => setType(event.target.value as StockMovementType)}
               >
-                <option value="carico">Carico</option>
-                <option value="scarico">Scarico</option>
-                <option value="correzione">Correzione quantità</option>
+                {Object.entries(inventoryMovementLabels).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
               </select>
             </label>
             <FormField
-              label={type === "correzione" ? "Nuova quantità" : "Quantità"}
+              label={type === "correzione_inventario" ? "Nuova quantità contata" : "Quantità"}
               name="quantity"
               type="number"
-              min={type === "correzione" ? 0 : 1}
-              step="1"
+              min={type === "correzione_inventario" ? 0 : 0.01}
+              step="0.01"
               value={quantity}
               onChange={(event) => setQuantity(event.target.value)}
               required
             />
           </div>
           <FormField
-            label="Note"
+            label="Motivo / riferimento"
             name="notes"
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
-            placeholder="Es. consegna fornitore, uso in cabina, inventario"
+            placeholder="Es. consegna fornitore, rottura in cabina, inventario mensile"
           />
           {products.length === 0 && !isLoading ? (
             <p className="text-[13px] text-beauty-muted">Aggiungi prima un prodotto per registrare movimenti.</p>
@@ -264,8 +270,10 @@ export function StockMovementsManager() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[15px] font-bold text-beauty-text">{movement.productNameSnapshot}</p>
                   <p className="text-[13px] text-beauty-muted">
-                    {stockMovementLabel(movement.type)} · quantità {movement.quantity}
-                    {movement.notes ? ` · ${movement.notes}` : ""}
+                    {stockMovementLabel(movement.type)} · quantità {movement.quantity} {movement.unit ?? ""}
+                    {movement.quantityBefore !== null && movement.quantityBefore !== undefined && movement.quantityAfter !== null && movement.quantityAfter !== undefined ? ` · ${movement.quantityBefore} → ${movement.quantityAfter}` : ""}
+                    {movement.reason || movement.notes ? ` · ${movement.reason || movement.notes}` : ""}
+                    {movement.referenceId ? ` · riferimento ${movement.referenceId}` : ""}
                   </p>
                 </div>
                 <p className="shrink-0 text-[12px] text-beauty-subtle">

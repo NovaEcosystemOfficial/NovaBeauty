@@ -9,12 +9,15 @@ import { magazzinoHubSections } from "@/lib/constants/magazzino-hub";
 import { routes } from "@/lib/constants/routes";
 import { db } from "@/lib/firebase/client";
 import { productsPath } from "@/lib/firebase/paths";
+import { inventoryValue, productAlerts } from "@/lib/magazzino/inventory";
 import { isBelowMinimum } from "@/lib/utils/stock-status";
 import type { MagazzinoProductDocument } from "@/types/firestore";
 
 export function MagazzinoHome() {
   const { user } = useAuth();
   const [reorderCount, setReorderCount] = useState(0);
+  const [alertCount, setAlertCount] = useState(0);
+  const [stockValue, setStockValue] = useState(0);
 
   useEffect(() => {
     if (!user) {
@@ -23,12 +26,13 @@ export function MagazzinoHome() {
 
     const productsQuery = query(collection(db, productsPath(user.uid)), orderBy("name", "asc"));
     const unsubscribe = onSnapshot(productsQuery, (snapshot) => {
-      const count = snapshot.docs.filter((productDoc) => {
-        const product = productDoc.data() as MagazzinoProductDocument;
-        return isBelowMinimum(product.quantity ?? 0, product.minimumQuantity ?? 0);
-      }).length;
-
-      setReorderCount(count);
+      const products = snapshot.docs.map((productDoc) => ({
+        id: productDoc.id,
+        ...(productDoc.data() as MagazzinoProductDocument)
+      }));
+      setReorderCount(products.filter((product) => isBelowMinimum(product.quantity ?? 0, product.minimumQuantity ?? 0)).length);
+      setAlertCount(products.reduce((sum, product) => sum + productAlerts(product).length, 0));
+      setStockValue(inventoryValue(products));
     });
 
     return unsubscribe;
@@ -51,6 +55,16 @@ export function MagazzinoHome() {
         backHref={routes.studio}
       />
 
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-beauty-lg border border-beauty-border bg-beauty-surface p-4">
+          <p className="text-sm text-beauty-muted">Valore magazzino</p>
+          <p className="mt-1 text-2xl font-bold">{new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(stockValue)}</p>
+        </div>
+        <div className="rounded-beauty-lg border border-beauty-border bg-beauty-surface p-4">
+          <p className="text-sm text-beauty-muted">Alert scorte/scadenze</p>
+          <p className="mt-1 text-2xl font-bold">{alertCount}</p>
+        </div>
+      </div>
       <div className="grid gap-3">
         {sections.map((section) => (
           <StudioHubCard

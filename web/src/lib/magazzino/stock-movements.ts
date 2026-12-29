@@ -1,4 +1,5 @@
 import type { StockMovementType } from "@/types/firestore";
+import { calculateInventoryAfterMovement, inventoryMovementLabels, type InventoryMovementKind } from "./inventory";
 
 export function calculateStockAfterMovement(
   currentQuantity: number,
@@ -12,6 +13,9 @@ export function calculateStockAfterMovement(
     throw new Error("Quantità movimento non valida.");
   }
 
+  if (type !== "carico" && type !== "scarico" && type !== "correzione") {
+    return calculateInventoryAfterMovement(currentQuantity, type as InventoryMovementKind, quantity);
+  }
   if (type === "correzione") {
     if (quantity < 0) {
       throw new Error("La nuova quantità non può essere negativa.");
@@ -34,5 +38,6 @@ export function calculateStockAfterMovement(
 export function stockMovementLabel(type: StockMovementType): string {
   if (type === "carico") return "Carico";
   if (type === "scarico") return "Scarico";
-  return "Correzione";
+  if (type === "correzione") return "Correzione";
+  return inventoryMovementLabels[type as InventoryMovementKind] ?? type;
 }

@@ -27,16 +27,18 @@ import { TextAreaField } from "@/components/ui/TextAreaField";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { db } from "@/lib/firebase/client";
-import { servicesPath } from "@/lib/firebase/paths";
+import { productsPath, servicesPath } from "@/lib/firebase/paths";
 import {
   buildTemplateImportSummary,
   formatServiceMeta,
   getServiceCategoryIcon
 } from "@/lib/utils/service-display";
 import { cn } from "@/lib/utils/cn";
-import type { ServiceDocument } from "@/types/firestore";
+import { serviceMargin, type ServiceConsumption } from "@/lib/magazzino/inventory";
+import type { MagazzinoProductDocument, ServiceDocument } from "@/types/firestore";
 
 type ServiceItem = ServiceDocument & { id: string };
+type ProductItem = MagazzinoProductDocument & { id: string };
 
 type ServiceFormState = {
   name: string;
@@ -45,6 +47,7 @@ type ServiceFormState = {
   price: string;
   description: string;
   active: boolean;
+  consumptions: ServiceConsumption[];
 };
 
 type TemplateService = {
@@ -102,7 +105,8 @@ const emptyForm: ServiceFormState = {
   durationMinutes: "",
   price: "",
   description: "",
-  active: true
+  active: true,
+  consumptions: []
 };
 
 function normalize(value: string | null | undefined) {
@@ -133,6 +137,9 @@ export function ServicesManager({ androidChromeHidden = false }: { androidChrome
   const { user } = useAuth();
   const { showToast } = useToast();
   const [services, setServices] = useState<ServiceItem[]>([]);
+  const [products, setProducts] = useState<ProductItem[]>([]);
+  const [recipeProductId, setRecipeProductId] = useState("");
+  const [recipeQuantity, setRecipeQuantity] = useState("1");
   const [form, setForm] = useState<ServiceFormState>(emptyForm);
   const [editingServiceId, setEditingServiceId] = useState<string | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -144,6 +151,7 @@ export function ServicesManager({ androidChromeHidden = false }: { androidChrome
   const [success, setSuccess] = useState("");
 
   const collectionPath = useMemo(() => (user ? servicesPath(user.uid) : null), [user]);
+  const productsCollectionPath = useMemo(() => (user ? productsPath(user.uid) : null), [user]);
   const isEditing = Boolean(editingServiceId);
 
   useEffect(() => {
@@ -167,6 +175,15 @@ export function ServicesManager({ androidChromeHidden = false }: { androidChrome
     return unsubscribe;
   }, [collectionPath]);
 
+  useEffect(() => {
+    if (!productsCollectionPath) return;
+    return onSnapshot(
+      query(collection(db, productsCollectionPath), orderBy("name", "asc")),
+      (snapshot) => setProducts(snapshot.docs.map((item) => ({ id: item.id, ...(item.data() as MagazzinoProductDocument) }))),
+      (snapshotError) => console.error("Products subscription failed", snapshotError)
+    );
+  }, [productsCollectionPath]);
+
   const filteredServices = useMemo(() => {
     const term = normalize(search);
     return services.filter((service) => normalize(`${service.name} ${service.category} ${service.description ?? ""}`).includes(term));
@@ -185,7 +202,7 @@ export function ServicesManager({ androidChromeHidden = false }: { androidChrome
     );
   }
 
-  function updateField(field: keyof ServiceFormState, value: string | boolean) {
+  function updateField(field: keyof ServiceFormState, value: string | boolean | ServiceConsumption[]) {
     setForm((current) => ({ ...current, [field]: value }));
     setSuccess("");
   }
@@ -206,7 +223,8 @@ export function ServicesManager({ androidChromeHidden = false }: { androidChrome
       durationMinutes: typeof service.durationMinutes === "number" && service.durationMinutes > 0 ? String(service.durationMinutes) : "",
       price: typeof service.price === "number" ? String(service.price) : "",
       description: service.description ?? "",
-      active: service.active ?? true
+      active: service.active ?? true,
+      consumptions: service.consumptions ?? []
     });
     setError("");
     setSuccess("");
@@ -261,6 +279,7 @@ export function ServicesManager({ androidChromeHidden = false }: { androidChrome
       price,
       description: form.description.trim() || null,
       active: form.active,
+      consumptions: form.consumptions,
       source: "manual" as const,
       templateId: null,
       updatedAt: serverTimestamp()
@@ -355,6 +374,7 @@ export function ServicesManager({ androidChromeHidden = false }: { androidChrome
             durationMinutes: null,
             description: null,
             active: service.active ?? true,
+            consumptions: [],
             source: "template",
             templateId,
             createdAt: serverTimestamp(),
@@ -492,6 +512,42 @@ export function ServicesManager({ androidChromeHidden = false }: { androidChrome
               <FormField label="Prezzo" name="price" type="number" min={0} step="0.01" value={form.price} onChange={(event) => updateField("price", event.target.value)} placeholder="Da impostare" disabled={isSubmitting} />
             </div>
             <TextAreaField label="Descrizione" name="description" value={form.description} onChange={(event) => updateField("description", event.target.value)} disabled={isSubmitting} />
+            <div className="rounded-beauty bg-beauty-card p-4">
+              <h3 className="font-bold">Prodotti consumati per servizio</h3>
+              <p className="mt-1 text-sm text-beauty-muted">
+                Al completamento appuntamento questi prodotti vengono scaricati in transazione. Costo stimato {new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(serviceMargin(Number(form.price) || 0, form.consumptions, products).productCost)}.
+              </p>
+              <div className="mt-3 space-y-2">
+                {form.consumptions.length ? form.consumptions.map((consumption) => {
+                  const product = products.find((item) => item.id === consumption.productId);
+                  return (
+                    <div key={consumption.productId} className="flex flex-wrap items-center justify-between gap-2 rounded-beauty bg-beauty-surface px-3 py-2">
+                      <span>{product?.name ?? consumption.productNameSnapshot ?? consumption.productId} · {consumption.quantity} {consumption.unit || product?.unit || "pz"}</span>
+                      <SecondaryButton type="button" onClick={() => updateField("consumptions", form.consumptions.filter((item) => item.productId !== consumption.productId))}>Rimuovi</SecondaryButton>
+                    </div>
+                  );
+                }) : <p className="text-sm text-beauty-muted">Nessun prodotto collegato.</p>}
+              </div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_140px_auto]">
+                <label className="block space-y-1.5"><span className="text-[13px] font-semibold">Prodotto</span>
+                  <select className="h-11 w-full rounded-beauty border border-beauty-border bg-beauty-surface px-3" value={recipeProductId} onChange={(event) => setRecipeProductId(event.target.value)}>
+                    <option value="">Seleziona prodotto</option>
+                    {products.map((product) => <option key={product.id} value={product.id}>{product.name} · {product.quantity} {product.unit ?? "pz"}</option>)}
+                  </select>
+                </label>
+                <FormField label="Quantità consumata" type="number" min="0.01" step="0.01" value={recipeQuantity} onChange={(event) => setRecipeQuantity(event.target.value)} />
+                <div className="flex items-end"><SecondaryButton type="button" onClick={() => {
+                  const product = products.find((item) => item.id === recipeProductId);
+                  const quantity = Number(recipeQuantity.replace(",", "."));
+                  if (!product || !Number.isFinite(quantity) || quantity <= 0) { setError("Seleziona prodotto e quantità consumata valida."); return; }
+                  const next = { productId: product.id, productNameSnapshot: product.name, quantity, unit: product.unit ?? "pz" };
+                  updateField("consumptions", form.consumptions.some((item) => item.productId === product.id)
+                    ? form.consumptions.map((item) => item.productId === product.id ? next : item)
+                    : [...form.consumptions, next]);
+                }}>Collega prodotto</SecondaryButton></div>
+              </div>
+              {!products.length ? <p className="mt-2 text-sm text-beauty-muted">Aggiungi prima prodotti in Magazzino per creare la ricetta.</p> : null}
+            </div>
             <label className="flex items-center gap-3 text-[14px] font-semibold text-beauty-text">
               <input type="checkbox" checked={form.active} onChange={(event) => updateField("active", event.target.checked)} disabled={isSubmitting} />
               Servizio attivo
@@ -533,6 +589,9 @@ export function ServicesManager({ androidChromeHidden = false }: { androidChrome
                           <p className="truncate text-[17px] font-semibold text-beauty-text">{service.name}</p>
                           <p className="mt-1 text-[13px] text-beauty-muted">
                             {formatServiceMeta(service.durationMinutes, service.price)}
+                          </p>
+                          <p className="mt-1 text-[13px] text-beauty-muted">
+                            Prodotti collegati: {service.consumptions?.length ?? 0} · costo {new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(serviceMargin(service.price ?? 0, service.consumptions, products).productCost)} · margine {new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(serviceMargin(service.price ?? 0, service.consumptions, products).grossMargin)}
                           </p>
                           {service.description ? (
                             <p className="mt-2 text-[13px] leading-5 text-beauty-subtle">{service.description}</p>

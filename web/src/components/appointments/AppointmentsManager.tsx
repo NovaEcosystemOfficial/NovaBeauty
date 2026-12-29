@@ -5,7 +5,6 @@ import {
   collection,
   deleteDoc,
   doc,
-  increment,
   limit,
   onSnapshot,
   orderBy,
@@ -31,6 +30,7 @@ import { TextAreaField } from "@/components/ui/TextAreaField";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { db } from "@/lib/firebase/client";
+import { completeAppointmentWithStock } from "@/lib/firebase/complete-appointment";
 import { appointmentsPath, clientsPath, servicesPath } from "@/lib/firebase/paths";
 import { createNotification } from "@/lib/notifications/notifications";
 import { appointmentEndTime, findAppointmentConflict } from "@/lib/scheduling/appointment-conflicts";
@@ -226,6 +226,10 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
     const endTime = appointmentEndTime(form.startTime, durationMinutes) ?? form.startTime;
     const appointmentDate = Timestamp.fromDate(toDateTime(form.date, form.startTime));
     const clientNameSnapshot = `${selectedClient.name} ${selectedClient.surname ?? ""}`.trim();
+    const existingAppointment = editingAppointmentId
+      ? appointments.find((appointment) => appointment.id === editingAppointmentId)
+      : undefined;
+    const shouldCompleteWithStock = form.status === "Completato" && !existingAppointment?.stockDeductedAt;
     const appointmentPayload = {
       ownerId: user.uid,
       date: appointmentDate,
@@ -238,18 +242,20 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
       endTime,
       durationMinutes,
       notes: form.notes.trim() || null,
-      status: form.status,
+      status: shouldCompleteWithStock ? "Confermato" as AppointmentStatus : form.status,
       reminderMinutes: Number(form.reminderMinutes || 0),
       updatedAt: serverTimestamp()
     };
 
     try {
+      let savedAppointmentId = editingAppointmentId;
       if (editingAppointmentId) {
         await updateDoc(doc(db, paths.appointments, editingAppointmentId), appointmentPayload);
         setSuccess("Appuntamento aggiornato correttamente.");
         showToast("Appuntamento aggiornato correttamente.");
       } else {
         const appointmentRef = doc(collection(db, paths.appointments));
+        savedAppointmentId = appointmentRef.id;
         await setDoc(appointmentRef, {
           ...appointmentPayload,
           syncId: appointmentRef.id,
@@ -270,13 +276,18 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
         showToast("Appuntamento creato correttamente.");
       }
 
+      if (shouldCompleteWithStock && savedAppointmentId) {
+        const result = await completeAppointmentWithStock(user.uid, savedAppointmentId);
+        setSuccess(`Appuntamento completato e prodotti scaricati. Costo prodotti ${formatCurrency(result.productCost)}.`);
+      }
       setForm(emptyForm);
       setEditingAppointmentId(null);
       setIsFormOpen(false);
     } catch (saveError) {
       console.error("Appointment save failed", saveError);
-      setError(editingAppointmentId ? "Non siamo riusciti ad aggiornare l'appuntamento." : "Non siamo riusciti a salvare l'appuntamento.");
-      showToast(editingAppointmentId ? "Appuntamento non aggiornato." : "Appuntamento non salvato.", "error");
+      const message = saveError instanceof Error ? saveError.message : "Operazione non riuscita.";
+      setError(shouldCompleteWithStock ? `Appuntamento salvato ma non completato: ${message}` : message);
+      showToast(message, "error");
     } finally {
       setIsSubmitting(false);
     }
@@ -339,29 +350,27 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
   }
 
   async function updateStatus(appointment: AppointmentItem, status: AppointmentStatus) {
-    if (!user || !paths) {
-      return;
-    }
-
+    if (!user || !paths) return;
+    setError("");
     try {
+      if (status === "Completato") {
+        const result = await completeAppointmentWithStock(user.uid, appointment.id);
+        setSuccess(result.alreadyCompleted
+          ? "Appuntamento già completato: nessuno scarico duplicato."
+          : `Appuntamento completato e prodotti scaricati. Costo prodotti ${formatCurrency(result.productCost)}.`);
+        showToast("Appuntamento completato e magazzino aggiornato.");
+        return;
+      }
       await updateDoc(doc(db, paths.appointments, appointment.id), {
         status,
         updatedAt: serverTimestamp()
       });
-
-      if (status === "Completato" && appointment.status !== "Completato") {
-        await updateDoc(doc(db, paths.clients, appointment.clientId), {
-          appointmentsCount: increment(1),
-          totalSpent: increment(appointment.price || 0),
-          lastVisit: appointment.date,
-          updatedAt: serverTimestamp()
-        });
-      }
-
       showToast("Stato appuntamento aggiornato.");
     } catch (statusError) {
       console.error("Appointment status update failed", statusError);
-      showToast("Stato non aggiornato.", "error");
+      const message = statusError instanceof Error ? statusError.message : "Stato non aggiornato.";
+      setError(message);
+      showToast(message, "error");
     }
   }
 
