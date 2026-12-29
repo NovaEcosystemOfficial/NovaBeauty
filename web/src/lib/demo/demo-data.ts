@@ -95,7 +95,11 @@ export type DemoAppointment = {
   packageSessionDeductedAt: string | null;
   stockDeductedAt: string | null;
   productCostSnapshot: number | null;
+  startedAt: string | null;
+  issueReportedAt: string | null;
+  issueNote: string;
 };
+export type DemoRole = "independent" | "owner" | "employee";
 export type DemoBusiness = {
   name: string;
   mode: "Centro estetico" | "Estetista indipendente";
@@ -107,9 +111,11 @@ export type DemoBusiness = {
   operators: string[];
 };
 export type DemoState = {
-  version: 4;
+  version: 5;
   business: DemoBusiness;
   onboardingCompleted: boolean;
+  demoRole: DemoRole | null;
+  employeeName: string;
   clients: DemoClient[];
   services: DemoService[];
   products: DemoProduct[];
@@ -158,7 +164,9 @@ export function createDemoProducts(base = new Date()): DemoProduct[] {
 
 export function createDemoState(base = new Date()): DemoState {
   return {
-    version: 4,
+    version: 5,
+    demoRole: null,
+    employeeName: "Francesca",
     business: {
       name: "Centro Estetico Nova Demo",
       mode: "Centro estetico",
@@ -166,8 +174,8 @@ export function createDemoState(base = new Date()): DemoState {
       openingTime: "09:00",
       closingTime: "19:00",
       defaultTravelBufferMinutes: 20,
-      rooms: ["Cabina 1", "Cabina 2"],
-      operators: ["Giulia", "Martina"]
+      rooms: ["Cabina 1", "Cabina 2", "Cabina 4"],
+      operators: ["Francesca", "Giulia", "Martina"]
     },
     onboardingCompleted: false,
     clients: [
@@ -175,7 +183,8 @@ export function createDemoState(base = new Date()): DemoState {
       { id: "client-2", name: "Francesca Bianchi", phone: "340 987 6543", notes: "Semipermanente ogni 3 settimane", allergies: "Sensibilità dichiarata ad alcuni adesivi", contraindications: "Verificare sempre lo stato delle unghie prima del refill", healthNotes: "", preferences: "Colori nude", nextRecallDate: isoDate(-1, base) },
       { id: "client-3", name: "Sara Conti", phone: "347 555 0198", notes: "Pelle sensibile", allergies: "Profumi intensi", contraindications: "Evitare prodotti non testati su di lei", healthNotes: "Informazioni fornite dalla cliente, da verificare a ogni trattamento", preferences: "Trattamenti lenitivi", nextRecallDate: null },
       { id: "client-4", name: "Chiara Ferrari", phone: "328 444 2211", notes: "Nuova cliente", allergies: "", contraindications: "", healthNotes: "", preferences: "Ceretta delicata", nextRecallDate: null },
-      { id: "client-5", name: "Elena Greco", phone: "339 222 3344", notes: "Da richiamare dopo no-show", allergies: "", contraindications: "", healthNotes: "", preferences: "Massaggio rilassante", nextRecallDate: isoDate(0, base) }
+      { id: "client-5", name: "Elena Greco", phone: "339 222 3344", notes: "Da richiamare dopo no-show", allergies: "", contraindications: "", healthNotes: "", preferences: "Massaggio rilassante", nextRecallDate: isoDate(0, base) },
+      { id: "client-6", name: "Alessia Moretti", phone: "335 777 8899", notes: "Preferisce forma mandorla", allergies: "Sensibilità dichiarata ai profumi forti", contraindications: "Controllare cuticole prima del semipermanente", healthNotes: "", preferences: "Colori latte e nude", nextRecallDate: null }
     ],
     services: [
       { id: "service-1", name: "Pulizia viso", category: "Viso", durationMinutes: 60, price: 55, recallAfterDays: 42, consumptions: [{ productId: "product-1", quantity: 0.05, unit: "pz" }, { productId: "product-5", quantity: 0.15, unit: "pz" }, { productId: "product-6", quantity: 0.05, unit: "pz" }] },
@@ -193,17 +202,21 @@ export function createDemoState(base = new Date()): DemoState {
     packages: [
       { id: "package-1", clientId: "client-3", serviceId: "service-3", name: "Pacchetto viso 5 sedute", totalSessions: 5, usedSessions: 2, price: 300, purchasedAt: isoDate(-35, base), expiresAt: isoDate(12, base), notes: "Sedute residue da programmare" },
       { id: "package-2", clientId: "client-5", serviceId: "service-4", name: "Pacchetto massaggi 4 sedute", totalSessions: 4, usedSessions: 3, price: 210, purchasedAt: isoDate(-70, base), expiresAt: isoDate(5, base), notes: "Ultima seduta in scadenza" },
-      { id: "package-3", clientId: "client-2", serviceId: "service-5", name: "Semipermanente 3 sedute", totalSessions: 3, usedSessions: 3, price: 90, purchasedAt: isoDate(-65, base), expiresAt: isoDate(-2, base), notes: "Pacchetto concluso" }
+      { id: "package-3", clientId: "client-2", serviceId: "service-5", name: "Semipermanente 3 sedute", totalSessions: 3, usedSessions: 3, price: 90, purchasedAt: isoDate(-65, base), expiresAt: isoDate(-2, base), notes: "Pacchetto concluso" },
+      { id: "package-4", clientId: "client-6", serviceId: "service-5", name: "Manicure semipermanente 4 sedute", totalSessions: 4, usedSessions: 1, price: 120, purchasedAt: isoDate(-21, base), expiresAt: isoDate(60, base), notes: "Pacchetto demo Francesca" }
     ],
     appointments: [
-      { id: "appointment-1", clientId: "client-1", serviceId: "service-1", date: isoDate(0, base), time: "09:30", status: "Confermato", notes: "", locationType: "centro", room: "Cabina 1", operatorName: "Giulia", address: "", travelBufferMinutes: 0, packageId: null, packageSessionDeductedAt: null, stockDeductedAt: null, productCostSnapshot: null },
-      { id: "appointment-2", clientId: "client-4", serviceId: "service-2", date: isoDate(0, base), time: "11:00", status: "Prenotato", notes: "Prima ceretta con noi", locationType: "centro", room: "Cabina 2", operatorName: "Martina", address: "", travelBufferMinutes: 0, packageId: null, packageSessionDeductedAt: null, stockDeductedAt: null, productCostSnapshot: null },
-      { id: "appointment-3", clientId: "client-3", serviceId: "service-3", date: isoDate(0, base), time: "15:30", status: "Prenotato", notes: "Usare linea lenitiva già testata", locationType: "centro", room: "Cabina 1", operatorName: "Giulia", address: "", travelBufferMinutes: 0, packageId: "package-1", packageSessionDeductedAt: null, stockDeductedAt: null, productCostSnapshot: null },
-      { id: "appointment-4", clientId: "client-2", serviceId: "service-5", date: isoDate(1, base), time: "10:00", status: "Confermato", notes: "", locationType: "centro", room: "Cabina 2", operatorName: "Martina", address: "", travelBufferMinutes: 0, packageId: null, packageSessionDeductedAt: null, stockDeductedAt: null, productCostSnapshot: null },
-      { id: "appointment-5", clientId: "client-1", serviceId: "service-2", date: isoDate(-28, base), time: "14:00", status: "Completato", notes: "", locationType: "centro", room: "Cabina 2", operatorName: "Martina", address: "", travelBufferMinutes: 0, packageId: null, packageSessionDeductedAt: null, stockDeductedAt: "demo-seed", productCostSnapshot: 3.21 },
-      { id: "appointment-6", clientId: "client-3", serviceId: "service-3", date: isoDate(-7, base), time: "16:00", status: "Completato", notes: "", locationType: "centro", room: "Cabina 1", operatorName: "Giulia", address: "", travelBufferMinutes: 0, packageId: "package-1", packageSessionDeductedAt: "demo-seed", stockDeductedAt: "demo-seed", productCostSnapshot: 3.64 },
-      { id: "appointment-7", clientId: "client-5", serviceId: "service-4", date: isoDate(-9, base), time: "12:00", status: "Non presentato", notes: "Da richiamare", locationType: "centro", room: "Cabina 1", operatorName: "Giulia", address: "", travelBufferMinutes: 0, packageId: "package-2", packageSessionDeductedAt: null, stockDeductedAt: null, productCostSnapshot: null },
-      { id: "appointment-8", clientId: "client-2", serviceId: "service-5", date: isoDate(-21, base), time: "10:30", status: "Completato", notes: "", locationType: "centro", room: "Cabina 2", operatorName: "Martina", address: "", travelBufferMinutes: 0, packageId: "package-3", packageSessionDeductedAt: "demo-seed", stockDeductedAt: "demo-seed", productCostSnapshot: 0.32 }
+      { id: "appointment-1", clientId: "client-1", serviceId: "service-1", date: isoDate(0, base), time: "09:30", status: "Confermato", notes: "", locationType: "centro", room: "Cabina 1", operatorName: "Giulia", address: "", travelBufferMinutes: 0, packageId: null, packageSessionDeductedAt: null, stockDeductedAt: null, productCostSnapshot: null, startedAt: null, issueReportedAt: null, issueNote: "" },
+      { id: "appointment-2", clientId: "client-4", serviceId: "service-2", date: isoDate(0, base), time: "11:00", status: "Prenotato", notes: "Prima ceretta con noi", locationType: "centro", room: "Cabina 2", operatorName: "Martina", address: "", travelBufferMinutes: 0, packageId: null, packageSessionDeductedAt: null, stockDeductedAt: null, productCostSnapshot: null, startedAt: null, issueReportedAt: null, issueNote: "" },
+      { id: "appointment-3", clientId: "client-3", serviceId: "service-3", date: isoDate(0, base), time: "15:30", status: "Prenotato", notes: "Usare linea lenitiva già testata", locationType: "centro", room: "Cabina 1", operatorName: "Giulia", address: "", travelBufferMinutes: 0, packageId: "package-1", packageSessionDeductedAt: null, stockDeductedAt: null, productCostSnapshot: null, startedAt: null, issueReportedAt: null, issueNote: "" },
+      { id: "appointment-4", clientId: "client-2", serviceId: "service-5", date: isoDate(1, base), time: "10:00", status: "Confermato", notes: "", locationType: "centro", room: "Cabina 2", operatorName: "Martina", address: "", travelBufferMinutes: 0, packageId: null, packageSessionDeductedAt: null, stockDeductedAt: null, productCostSnapshot: null, startedAt: null, issueReportedAt: null, issueNote: "" },
+      { id: "appointment-5", clientId: "client-1", serviceId: "service-2", date: isoDate(-28, base), time: "14:00", status: "Completato", notes: "", locationType: "centro", room: "Cabina 2", operatorName: "Martina", address: "", travelBufferMinutes: 0, packageId: null, packageSessionDeductedAt: null, stockDeductedAt: "demo-seed", productCostSnapshot: 3.21, startedAt: null, issueReportedAt: null, issueNote: "" },
+      { id: "appointment-6", clientId: "client-3", serviceId: "service-3", date: isoDate(-7, base), time: "16:00", status: "Completato", notes: "", locationType: "centro", room: "Cabina 1", operatorName: "Giulia", address: "", travelBufferMinutes: 0, packageId: "package-1", packageSessionDeductedAt: "demo-seed", stockDeductedAt: "demo-seed", productCostSnapshot: 3.64, startedAt: null, issueReportedAt: null, issueNote: "" },
+      { id: "appointment-7", clientId: "client-5", serviceId: "service-4", date: isoDate(-9, base), time: "12:00", status: "Non presentato", notes: "Da richiamare", locationType: "centro", room: "Cabina 1", operatorName: "Giulia", address: "", travelBufferMinutes: 0, packageId: "package-2", packageSessionDeductedAt: null, stockDeductedAt: null, productCostSnapshot: null, startedAt: null, issueReportedAt: null, issueNote: "" },
+      { id: "appointment-8", clientId: "client-2", serviceId: "service-5", date: isoDate(-21, base), time: "10:30", status: "Completato", notes: "", locationType: "centro", room: "Cabina 2", operatorName: "Martina", address: "", travelBufferMinutes: 0, packageId: "package-3", packageSessionDeductedAt: "demo-seed", stockDeductedAt: "demo-seed", productCostSnapshot: 0.32, startedAt: null, issueReportedAt: null, issueNote: "" },
+      { id: "appointment-9", clientId: "client-4", serviceId: "service-6", date: isoDate(0, base), time: "12:30", status: "Confermato", notes: "Pedicure delicato, niente profumi intensi", locationType: "centro", room: "Cabina 4", operatorName: "Francesca", address: "", travelBufferMinutes: 0, packageId: null, packageSessionDeductedAt: null, stockDeductedAt: null, productCostSnapshot: null, startedAt: null, issueReportedAt: null, issueNote: "" },
+      { id: "appointment-10", clientId: "client-6", serviceId: "service-5", date: isoDate(0, base), time: "16:00", status: "Confermato", notes: "Forma mandorla, colore latte. Preparare Cabina 4.", locationType: "centro", room: "Cabina 4", operatorName: "Francesca", address: "", travelBufferMinutes: 0, packageId: "package-4", packageSessionDeductedAt: null, stockDeductedAt: null, productCostSnapshot: null, startedAt: null, issueReportedAt: null, issueNote: "" },
+      { id: "appointment-11", clientId: "client-1", serviceId: "service-7", date: isoDate(0, base), time: "17:30", status: "Prenotato", notes: "Verificare sensibilità occhi", locationType: "centro", room: "Cabina 4", operatorName: "Francesca", address: "", travelBufferMinutes: 0, packageId: null, packageSessionDeductedAt: null, stockDeductedAt: null, productCostSnapshot: null, startedAt: null, issueReportedAt: null, issueNote: "" }
     ]
   };
 }
@@ -304,7 +317,10 @@ export function migrateDemoState(value: unknown): DemoState | null {
       packageId: text(appointment.packageId) || null,
       packageSessionDeductedAt: text(appointment.packageSessionDeductedAt) || null,
       stockDeductedAt: text(appointment.stockDeductedAt) || (status === "Completato" ? "migrated-v2" : null),
-      productCostSnapshot: typeof appointment.productCostSnapshot === "number" ? appointment.productCostSnapshot : null
+      productCostSnapshot: typeof appointment.productCostSnapshot === "number" ? appointment.productCostSnapshot : null,
+      startedAt: text(appointment.startedAt) || null,
+      issueReportedAt: text(appointment.issueReportedAt) || null,
+      issueNote: text(appointment.issueNote)
     }];
   });
   const suppliers = Array.isArray(parsed.suppliers)
@@ -413,7 +429,11 @@ export function migrateDemoState(value: unknown): DemoState | null {
       ? [...new Set(value.flatMap((item) => text(item).trim() ? [text(item).trim()] : []))]
       : fallback;
   return {
-    version: 4,
+    version: 5,
+    demoRole: ["independent", "owner", "employee"].includes(text(parsed.demoRole))
+      ? (text(parsed.demoRole) as DemoRole)
+      : null,
+    employeeName: text(parsed.employeeName, "Francesca").trim() || "Francesca",
     business: {
       name: text(business?.name, defaults.business.name) || defaults.business.name,
       mode,
@@ -834,6 +854,99 @@ export function whatsappReminderUrl(
     : `da ${businessName}`;
   const message = `Ciao ${client.name.split(" ")[0]}, ti ricordiamo l'appuntamento ${place} ${date} alle ${appointment.time} per ${service.name}. Se devi spostarlo, rispondi a questo messaggio. Grazie!`;
   return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+}
+
+export function demoRolePermissions(role: DemoRole) {
+  return {
+    fullAgenda: role !== "employee",
+    allClients: role !== "employee",
+    centerStats: role !== "employee",
+    fullInventory: role !== "employee",
+    ownAppointmentsOnly: role === "employee",
+    desktopManagement: role === "owner"
+  };
+}
+
+export function getEmployeeAppointments(state: DemoState, operatorName: string, date = isoDate(0)) {
+  const normalized = operatorName.trim().toLocaleLowerCase("it-IT");
+  return state.appointments
+    .filter(
+      (appointment) =>
+        appointment.date === date &&
+        appointment.operatorName.trim().toLocaleLowerCase("it-IT") === normalized &&
+        appointment.status !== "Annullato"
+    )
+    .sort((a, b) => a.time.localeCompare(b.time));
+}
+
+export function getNextEmployeeAppointment(
+  state: DemoState,
+  operatorName: string,
+  now = new Date()
+) {
+  const today = isoDate(0, now);
+  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  const open = getEmployeeAppointments(state, operatorName, today).filter(
+    (appointment) => appointment.status === "Prenotato" || appointment.status === "Confermato"
+  );
+  return (
+    open.find((appointment) => appointment.startedAt) ??
+    open.find((appointment) => {
+      const [hours, minutes] = appointment.time.split(":").map(Number);
+      return hours * 60 + minutes >= currentMinutes;
+    }) ??
+    open[0] ??
+    null
+  );
+}
+
+export function employeeNotificationPreview(appointment: DemoAppointment, now = new Date(), minutesBefore = 5) {
+  const [hours, minutes] = appointment.time.split(":").map(Number);
+  const start = new Date(`${appointment.date}T12:00:00`);
+  start.setHours(hours, minutes, 0, 0);
+  const notifyAt = new Date(start.getTime() - minutesBefore * 60_000);
+  return {
+    notifyAt,
+    notifyTime: `${String(notifyAt.getHours()).padStart(2, "0")}:${String(notifyAt.getMinutes()).padStart(2, "0")}`,
+    minutesUntilStart: Math.round((start.getTime() - now.getTime()) / 60_000),
+    minutesUntilNotification: Math.round((notifyAt.getTime() - now.getTime()) / 60_000),
+    isDue: now >= notifyAt && now < start
+  };
+}
+
+export function startDemoAppointment(state: DemoState, appointmentId: string, now = new Date()): DemoState {
+  const appointment = state.appointments.find((item) => item.id === appointmentId);
+  if (!appointment) throw new Error("Appuntamento non trovato.");
+  if (appointment.startedAt) return state;
+  if (appointment.status !== "Prenotato" && appointment.status !== "Confermato") {
+    throw new Error("Puoi iniziare solo un appuntamento prenotato o confermato.");
+  }
+  return {
+    ...state,
+    appointments: state.appointments.map((item) =>
+      item.id === appointmentId ? { ...item, status: "Confermato", startedAt: now.toISOString() } : item
+    )
+  };
+}
+
+export function reportDemoAppointmentIssue(
+  state: DemoState,
+  appointmentId: string,
+  issueNote: string,
+  now = new Date()
+): DemoState {
+  const appointment = state.appointments.find((item) => item.id === appointmentId);
+  if (!appointment) throw new Error("Appuntamento non trovato.");
+  const note = issueNote.trim();
+  if (!note) throw new Error("Descrivi il problema o il ritardo.");
+  return {
+    ...state,
+    appointments: state.appointments.map((item) =>
+      item.id === appointmentId
+        ? { ...item, issueReportedAt: now.toISOString(), issueNote: note }
+        : item
+    )
+  };
 }
 
 export function isDemoModeEnabled(value: string | null = process.env.NEXT_PUBLIC_DEMO_MODE ?? null) {

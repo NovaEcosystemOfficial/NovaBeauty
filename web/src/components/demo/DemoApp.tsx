@@ -10,6 +10,7 @@ import {
   DEMO_STORAGE_KEY,
   demoAppointmentStatuses,
   findDemoAppointmentConflict,
+  getEmployeeAppointments,
   getDemoClientsToRecall,
   getDemoPackageAlerts,
   getNextDemoAppointment,
@@ -22,10 +23,12 @@ import {
   type DemoAppointmentLocation,
   type DemoAppointmentStatus,
   type DemoBusiness,
+  type DemoRole,
   type DemoState,
   type DemoWorkLocation
 } from "@/lib/demo/demo-data";
 import { DemoInventory, DemoServiceRecipeEditor } from "@/components/demo/DemoInventory";
+import { DemoEmployeeView, DemoRoleWizard } from "@/components/demo/DemoRoleExperience";
 import { planServiceConsumption, serviceMargin } from "@/lib/magazzino/inventory";
 import { appointmentEndTime } from "@/lib/scheduling/appointment-conflicts";
 import { routes } from "@/lib/constants/routes";
@@ -137,8 +140,17 @@ export function DemoApp() {
   const [serviceRecallDays, setServiceRecallDays] = useState("");
 
   const [pendingCompletionId, setPendingCompletionId] = useState<string | null>(null);
+  const [wizardOpen, setWizardOpen] = useState(false);
+  const [employeeFallbackState, setEmployeeFallbackState] = useState<DemoState>(() => {
+    const fresh = createDemoState();
+    fresh.demoRole = "employee";
+    fresh.onboardingCompleted = true;
+    return fresh;
+  });
   useEffect(() => {
     const saved = parseDemoState(window.localStorage.getItem(DEMO_STORAGE_KEY));
+    const savedFallback = parseDemoState(window.localStorage.getItem("novabeauty-demo-francesca-v1"));
+    if (savedFallback) setEmployeeFallbackState(savedFallback);
     if (saved) {
       setState(saved);
       setBusinessName(saved.business.name);
@@ -158,12 +170,19 @@ export function DemoApp() {
       setPackageClient(saved.clients[0]?.id ?? "");
       setPackageService(saved.services[0]?.id ?? "");
     }
+    setWizardOpen(!saved?.demoRole);
     setHydrated(true);
   }, []);
 
   useEffect(() => {
     if (hydrated) window.localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(state));
   }, [hydrated, state]);
+
+  useEffect(() => {
+    if (hydrated) {
+      window.localStorage.setItem("novabeauty-demo-francesca-v1", JSON.stringify(employeeFallbackState));
+    }
+  }, [employeeFallbackState, hydrated]);
 
   const stats = useMemo(() => calculateDemoStats(state, todayIso()), [state]);
   const clientById = useMemo(() => new Map(state.clients.map((client) => [client.id, client])), [state.clients]);
@@ -469,7 +488,10 @@ export function DemoApp() {
             packageId: appointmentPackage || null,
             packageSessionDeductedAt: null,
             stockDeductedAt: null,
-            productCostSnapshot: null
+            productCostSnapshot: null,
+            startedAt: null,
+            issueReportedAt: null,
+            issueNote: ""
           }
         ]
       }));
@@ -569,11 +591,43 @@ export function DemoApp() {
     const fresh = createDemoState();
     fresh.onboardingCompleted = true;
     fresh.business = state.business;
+    fresh.demoRole = state.demoRole;
+    fresh.employeeName = state.employeeName;
     setState(fresh);
     setAppointmentClient(fresh.clients[0].id);
     setAppointmentService(fresh.services[0].id);
     resetAppointmentForm();
     announce("Dati demo estetici ripristinati, mantenendo il tuo setup.");
+  }
+
+  function chooseDemoRole(role: DemoRole) {
+    setWizardOpen(false);
+    setPendingCompletionId(null);
+    setState((current) => {
+      const mode = role === "independent" ? "Estetista indipendente" : "Centro estetico";
+      return {
+        ...current,
+        demoRole: role,
+        employeeName: "Francesca",
+        onboardingCompleted: role === "employee" ? current.onboardingCompleted : true,
+        business: {
+          ...current.business,
+          mode,
+          workLocation: mode === "Centro estetico" ? "studio" : current.business.workLocation
+        }
+      };
+    });
+    setBusinessMode(role === "independent" ? "Estetista indipendente" : "Centro estetico");
+    if (role === "independent") {
+      setAppointmentLocation(workLocation === "domicilio" ? "domicilio" : "studio");
+      announce("Modalità estetista indipendente attiva: PWA completa sul telefono.");
+    } else if (role === "owner") {
+      setAppointmentLocation("centro");
+      announce("Modalità titolare centro attiva nella demo. Desktop, inviti e sync reali sono ancora da collegare.");
+    } else {
+      announce("Vista dipendente Francesca attiva: solo i suoi appuntamenti di oggi.");
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function appointmentCard(appointment: DemoAppointment, compact = false) {
@@ -658,6 +712,10 @@ export function DemoApp() {
     );
   }
 
+  const employeeAppointmentsInSavedData = getEmployeeAppointments(state, state.employeeName, todayIso());
+  const useEmployeeFallback = employeeAppointmentsInSavedData.length === 0;
+  const employeeState = useEmployeeFallback ? employeeFallbackState : state;
+
   return (
     <main className="mx-auto min-h-dvh w-full max-w-6xl px-4 pb-16 pt-6 sm:px-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
@@ -672,9 +730,14 @@ export function DemoApp() {
             {" "}· {state.business.openingTime}–{state.business.closingTime}. Demo per estetiste e centri estetici: dati di esempio salvati solo su questo dispositivo, nessun Firebase e nessun invio automatico.
           </p>
         </div>
-        <Link className={secondaryButton} href={routes.login}>
-          Esci dalla demo
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={secondaryButton} onClick={() => setWizardOpen(true)} aria-expanded={wizardOpen}>
+            Wizard / cambia ruolo
+          </button>
+          <Link className={secondaryButton} href={routes.login}>
+            Esci dalla demo
+          </Link>
+        </div>
       </header>
 
       {message ? (
@@ -688,6 +751,21 @@ export function DemoApp() {
         </p>
       ) : null}
 
+      {wizardOpen ? <DemoRoleWizard currentRole={state.demoRole} onChoose={chooseDemoRole} /> : null}
+
+      {!wizardOpen && state.demoRole === "employee" ? (
+        <DemoEmployeeView
+          state={employeeState}
+          usingFallback={useEmployeeFallback}
+          onChange={useEmployeeFallback ? setEmployeeFallbackState : setState}
+          onOpenWizard={() => setWizardOpen(true)}
+          announce={announce}
+          fail={fail}
+        />
+      ) : null}
+
+      {!wizardOpen && state.demoRole !== "employee" ? (
+        <>
       {!state.onboardingCompleted ? (
         <section className={`${cardClass} mt-6`} aria-labelledby="setup-title">
           <p className="text-sm font-semibold uppercase tracking-[0.16em] text-beauty-primary">Setup guidato · 1 minuto</p>
@@ -1148,6 +1226,8 @@ export function DemoApp() {
         <button type="button" onClick={resetDemo} className={secondaryButton}>Ripristina dati demo</button>
         <button type="button" onClick={() => setTab("agenda")} className={primaryButton}>Vai all’agenda</button>
       </div>
+        </>
+      ) : null}
     </main>
   );
 }

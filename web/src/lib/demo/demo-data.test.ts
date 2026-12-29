@@ -4,16 +4,22 @@ import {
   applyDemoInventoryCount,
   calculateDemoStats,
   completeDemoAppointment,
+  demoRolePermissions,
+  employeeNotificationPreview,
   createDemoState,
   findDemoAppointmentConflict,
   getDemoClientsToRecall,
   getDemoPackageAlerts,
+  getEmployeeAppointments,
+  getNextEmployeeAppointment,
   getNextDemoAppointment,
   packageRemainingSessions,
+  reportDemoAppointmentIssue,
   isDemoModeEnabled,
   migrateDemoState,
   parseDemoState,
   searchDemoClients,
+  startDemoAppointment,
   suggestedRecallDays,
   whatsappRecallUrl,
   whatsappReminderUrl
@@ -23,15 +29,15 @@ describe("demo NovaBeauty", () => {
   it("crea dati locali coerenti e calcola statistiche utili", () => {
     const state = createDemoState(new Date("2026-12-29T12:00:00"));
     const stats = calculateDemoStats(state, "2026-12-29");
-    expect(stats.todayAppointments).toBe(3);
-    expect(stats.totalClients).toBe(5);
+    expect(stats.todayAppointments).toBe(6);
+    expect(stats.totalClients).toBe(6);
     expect(stats.completedAppointments).toBe(3);
     expect(stats.revenue).toBe(150);
     expect(stats.averageTicket).toBe(50);
-    expect(stats.expectedToday).toBe(170);
+    expect(stats.expectedToday).toBe(300);
     expect(stats.noShowCount).toBe(1);
     expect(stats.lowStockCount).toBe(4);
-    expect(stats.packageSessionsRemaining).toBe(4);
+    expect(stats.packageSessionsRemaining).toBe(7);
     expect(stats.packagesExpiringSoon).toBe(2);
     expect(stats.topService?.count).toBe(1);
     expect(state.services.map((service) => service.name)).toEqual(expect.arrayContaining([
@@ -52,14 +58,14 @@ describe("demo NovaBeauty", () => {
       ]
     };
     const migrated = migrateDemoState(v1);
-    expect(migrated?.version).toBe(4);
+    expect(migrated?.version).toBe(5);
     expect(migrated?.clients[0].name).toBe("Anna Verdi");
     expect(migrated?.appointments[0].notes).toBe("");
     expect(migrated?.products.length).toBeGreaterThan(0);
     expect(migrated?.onboardingCompleted).toBe(false);
   });
 
-  it("migra v2/v3 a v4 preservando dati e normalizzando il vecchio seed non estetico", () => {
+  it("migra v2/v3/v4 a v5 preservando dati e normalizzando il vecchio seed non estetico", () => {
     const v3 = {
       version: 3,
       business: { name: "Studio Fabio", type: "Barber shop", openingTime: "09:00", closingTime: "19:00" },
@@ -82,7 +88,7 @@ describe("demo NovaBeauty", () => {
       ]
     };
     const migrated = migrateDemoState(v3);
-    expect(migrated?.version).toBe(4);
+    expect(migrated?.version).toBe(5);
     expect(migrated?.business.mode).toBe("Estetista indipendente");
     expect(migrated?.business.workLocation).toBe("entrambi");
     expect(migrated?.clients[0].name).toBe("Francesca Bianchi");
@@ -176,7 +182,7 @@ describe("demo NovaBeauty", () => {
 
   it("trova prossimo appuntamento, clienti da richiamare e ricerca", () => {
     const state = createDemoState(new Date("2026-12-29T12:00:00"));
-    expect(getNextDemoAppointment(state, "2026-12-29", "12:00")?.id).toBe("appointment-3");
+    expect(getNextDemoAppointment(state, "2026-12-29", "12:00")?.id).toBe("appointment-9");
     expect(getDemoClientsToRecall(state, "2026-12-29")[0].client.id).toBe("client-5");
     expect(searchDemoClients(state.clients, "profumi intensi")[0].id).toBe("client-3");
     expect(searchDemoClients(state.clients, "340")[0].id).toBe("client-2");
@@ -234,6 +240,70 @@ describe("demo NovaBeauty", () => {
     const url = recall ? whatsappRecallUrl(recall, state.business.name) : null;
     expect(url).toContain("https://wa.me/393409876543?text=");
     expect(decodeURIComponent(url ?? "")).toContain("prossimo appuntamento");
+  });
+
+  it("filtra la giornata Francesca, trova le 16:00 in Cabina 4 e limita i permessi dipendente", () => {
+    const state = createDemoState(new Date("2026-12-29T15:50:00"));
+    const appointments = getEmployeeAppointments(state, "Francesca", "2026-12-29");
+    expect(appointments.map((item) => item.id)).toEqual(["appointment-9", "appointment-10", "appointment-11"]);
+    expect(appointments.every((item) => item.operatorName === "Francesca")).toBe(true);
+    const next = getNextEmployeeAppointment(state, "Francesca", new Date("2026-12-29T15:50:00"));
+    expect(next?.id).toBe("appointment-10");
+    expect(next?.time).toBe("16:00");
+    expect(next?.room).toBe("Cabina 4");
+    expect(state.services.find((item) => item.id === next?.serviceId)?.name).toBe("Manicure semipermanente");
+    expect(demoRolePermissions("employee")).toMatchObject({
+      ownAppointmentsOnly: true,
+      allClients: false,
+      centerStats: false,
+      fullInventory: false,
+      desktopManagement: false
+    });
+    expect(demoRolePermissions("owner").desktopManagement).toBe(true);
+    expect(demoRolePermissions("independent").fullAgenda).toBe(true);
+  });
+
+  it("prepara notifica 15:55 e gestisce inizio, segnalazione e completamento senza doppio scarico", () => {
+    const state = createDemoState(new Date("2026-12-29T15:55:00"));
+    const appointment = state.appointments.find((item) => item.id === "appointment-10")!;
+    const notification = employeeNotificationPreview(appointment, new Date("2026-12-29T15:55:00"));
+    expect(notification.notifyTime).toBe("15:55");
+    expect(notification.minutesUntilStart).toBe(5);
+    expect(notification.isDue).toBe(true);
+
+    const started = startDemoAppointment(state, "appointment-10", new Date("2026-12-29T16:00:00"));
+    expect(started.appointments.find((item) => item.id === "appointment-10")?.startedAt).toBeTruthy();
+    expect(startDemoAppointment(started, "appointment-10")).toBe(started);
+
+    const reported = reportDemoAppointmentIssue(started, "appointment-10", "Cliente in ritardo di 10 minuti");
+    expect(reported.appointments.find((item) => item.id === "appointment-10")?.issueNote).toContain("ritardo");
+
+    const completed = completeDemoAppointment(reported, "appointment-10", new Date("2026-12-29T17:00:00"));
+    expect(completed.packages.find((item) => item.id === "package-4")?.usedSessions).toBe(2);
+    expect(completed.products.find((item) => item.id === "product-7")?.quantity).toBe(2.96);
+    expect(completeDemoAppointment(completed, "appointment-10")).toBe(completed);
+  });
+
+  it("migra v4 a v5 preservando agenda e aggiungendo ruolo Francesca", () => {
+    const v4 = {
+      ...createDemoState(new Date("2026-12-29T12:00:00")),
+      version: 4,
+      demoRole: undefined,
+      employeeName: undefined,
+      appointments: createDemoState(new Date("2026-12-29T12:00:00")).appointments.map((appointment) => {
+        const legacy = { ...appointment } as Record<string, unknown>;
+        delete legacy.startedAt;
+        delete legacy.issueReportedAt;
+        delete legacy.issueNote;
+        return legacy;
+      })
+    };
+    const migrated = migrateDemoState(v4);
+    expect(migrated?.version).toBe(5);
+    expect(migrated?.demoRole).toBeNull();
+    expect(migrated?.employeeName).toBe("Francesca");
+    expect(migrated?.appointments.find((item) => item.id === "appointment-10")?.room).toBe("Cabina 4");
+    expect(migrated?.appointments[0].startedAt).toBeNull();
   });
 
   it("abilita la demo solo con flag esplicito", () => {
