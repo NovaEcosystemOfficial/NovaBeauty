@@ -33,6 +33,7 @@ import { useToast } from "@/contexts/ToastContext";
 import { db } from "@/lib/firebase/client";
 import { appointmentsPath, clientsPath, servicesPath } from "@/lib/firebase/paths";
 import { createNotification } from "@/lib/notifications/notifications";
+import { appointmentEndTime, findAppointmentConflict } from "@/lib/scheduling/appointment-conflicts";
 import { cn } from "@/lib/utils/cn";
 import type { AppointmentDocument, ClientDocument, ServiceDocument } from "@/types/firestore";
 
@@ -71,18 +72,6 @@ const statuses: AppointmentStatus[] = ["Prenotato", "Confermato", "Completato", 
 
 function toDateTime(date: string, time: string) {
   return new Date(`${date}T${time}:00`);
-}
-
-function toMinutes(time: string) {
-  const [hours, minutes] = time.split(":").map(Number);
-  return hours * 60 + minutes;
-}
-
-function addMinutes(time: string, durationMinutes: number) {
-  const total = toMinutes(time) + durationMinutes;
-  const hours = Math.floor(total / 60).toString().padStart(2, "0");
-  const minutes = (total % 60).toString().padStart(2, "0");
-  return `${hours}:${minutes}`;
 }
 
 function formatDate(timestamp: Timestamp) {
@@ -192,23 +181,19 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
   }
 
   function hasConflict(startTime: string, durationMinutes: number, excludeAppointmentId?: string) {
-    const start = toMinutes(startTime);
-    const end = start + durationMinutes;
-
-    return appointments.some((appointment) => {
-      if (appointment.id === excludeAppointmentId) {
-        return false;
-      }
-
-      const sameDate = appointment.date.toDate().toISOString().slice(0, 10) === form.date;
-      if (!sameDate || appointment.status === "Annullato") {
-        return false;
-      }
-
-      const appointmentStart = toMinutes(appointment.startTime);
-      const appointmentEnd = toMinutes(appointment.endTime);
-      return start < appointmentEnd && end > appointmentStart;
-    });
+    return Boolean(
+      findAppointmentConflict(
+        appointments.map((appointment) => ({
+          id: appointment.id,
+          date: appointment.date.toDate().toISOString().slice(0, 10),
+          time: appointment.startTime,
+          durationMinutes: appointment.durationMinutes,
+          status: appointment.status
+        })),
+        { date: form.date, time: startTime, durationMinutes },
+        excludeAppointmentId
+      )
+    );
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -238,7 +223,7 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
     setError("");
     setSuccess("");
 
-    const endTime = addMinutes(form.startTime, durationMinutes);
+    const endTime = appointmentEndTime(form.startTime, durationMinutes) ?? form.startTime;
     const appointmentDate = Timestamp.fromDate(toDateTime(form.date, form.startTime));
     const clientNameSnapshot = `${selectedClient.name} ${selectedClient.surname ?? ""}`.trim();
     const appointmentPayload = {

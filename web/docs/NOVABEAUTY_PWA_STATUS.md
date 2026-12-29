@@ -1,6 +1,6 @@
 # NovaBeauty PWA — stato e piano commerciale
 
-Aggiornato: 28 dicembre 2026
+Aggiornato: 29 dicembre 2026
 Branch locale di lavoro: `feature/novabeauty-pwa`
 Ambito: solo `web/`. App iOS SwiftUI e Android non sono oggetto di questo piano.
 
@@ -23,6 +23,7 @@ Ambito: solo `web/`. App iOS SwiftUI e Android non sono oggetto di questo piano.
 | Promemoria automatici | Backend implementato, da schedulare | Endpoint protetto da `CRON_SECRET`, selezione scadenze, claim idempotente, retry 5/15/60 minuti e invio FCM ai dispositivi del titolare. Servono credenziali Admin e cron. |
 | Operatori/ruoli | Gestione implementata, accesso da abilitare | Inviti, ruoli, attivazione/disattivazione e rimozione salvati nel centro. Accesso condiviso richiede membership e regole multi-utente. |
 | Abbonamento | Piani/trial/webhook implementati, pagamenti non attivi | Free, prova Premium 14 giorni, stato e webhook Stripe con firma verificata. Servono provider, prezzi, checkout e fatturazione. |
+| Demo Preview | Completata in branch, solo locale | Attiva solo con `NEXT_PUBLIC_DEMO_MODE=true`. Setup guidato, dashboard operativa, agenda con filtri/conflitti/spostamento/stato Non presentato, ricerca clienti, servizi modificabili, magazzino con alert, statistiche previsto/completato/no-show e link WhatsApp precompilato aperto dall’utente. Dati in `localStorage`, migrazione v1→v2, nessun Firebase e nessun invio automatico. |
 
 ## Sicurezza e isolamento dati
 
@@ -35,10 +36,10 @@ Ambito: solo `web/`. App iOS SwiftUI e Android non sono oggetto di questo piano.
 
 ## Verifiche eseguite in branch
 
-- Vitest: 7 file, 27 test passati.
+- Vitest: 9 file, 39 test passati il 29 dicembre 2026.
 - ESLint: passato.
 - TypeScript `tsc --noEmit`: passato.
-- Build Next.js produzione con env Firebase finte locali: passata, 28 pagine.
+- Build Next.js produzione con env Firebase finte locali e `NEXT_PUBLIC_DEMO_MODE=true`: passata, 29 pagine; `/demo` 7,15 kB, First Load JS 119 kB.
 - Server locale: login, manifest, service worker e icona 512 verificati via HTTP.
 - Non verificati: Firebase reale, installazione su iPhone/Android fisici, screenshot responsive su device, pagamenti, invio promemoria.
 
@@ -60,3 +61,10 @@ Ambito: solo `web/`. App iOS SwiftUI e Android non sono oggetto di questo piano.
 4. Membership operatori: collection di associazione utente-centro e regole che concedano accesso in base a ruolo/stato; invio email invito tramite provider scelto.
 5. Pagamenti: account Stripe o provider scelto, prezzi Free/Premium, checkout, `STRIPE_WEBHOOK_SECRET`, fatturazione italiana e gating server delle funzioni Premium.
 6. Collaudo Firebase reale: booking concorrente sullo stesso slot, promemoria FCM, export, movimenti, statistiche e permessi operatori.
+
+
+## Demo locale vs app reale
+
+La demo Preview è uno strumento di prova e vendita: usa dati di esempio persistiti nel browser del dispositivo e non legge/scrive Firestore, Storage o Auth. Il pulsante WhatsApp apre soltanto un messaggio precompilato; l’invio resta un’azione manuale dell’utente. Le funzioni reali restano quelle collegate a Firebase e richiedono collaudo con progetto di test prima del lancio. La logica di conflitto appuntamenti è condivisa tra demo e agenda reale tramite `src/lib/scheduling/appointment-conflicts.ts`.
+
+La proposta di hardening Firebase è documentata in `web/docs/FIREBASE_RULES_PROPOSAL.md`; non è stata applicata né deployata.
