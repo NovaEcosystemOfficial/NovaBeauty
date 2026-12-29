@@ -4,15 +4,19 @@ Aggiornato: 29 dicembre 2026
 Branch locale di lavoro: `feature/novabeauty-pwa`
 Ambito: solo `web/`. App iOS SwiftUI e Android non sono oggetto di questo piano.
 
+## Posizionamento di lancio
+
+NovaBeauty viene adattata in via prioritaria a **estetiste indipendenti e centri estetici** in Italia. Barber shop e parrucchieri sono fuori dal posizionamento iniziale: il modello resta estendibile, ma setup, servizi preimpostati, schede cliente, pacchetti, richiami, cabine/operatrici, domicilio e comunicazione demo sono aesthetic-first. Fabio ha contatti reali in entrambi i segmenti estetici da usare per validazione e feedback.
+
 ## Stato moduli
 
 | Modulo | Stato | Note |
 | --- | --- | --- |
 | Autenticazione | Presente | Email/password, registrazione, reset, logout, route guard. Mancano verifica email, cambio password in-app, cancellazione account. |
-| Clienti | Presente | CRUD, ricerca/segmenti, import contatti/vCard, scheda. |
+| Clienti | Migliorati in branch | CRUD, ricerca/segmenti, import contatti/vCard, scheda; campi opzionali allergie, controindicazioni, farmaci/condizioni dichiarate, preferenze e prossimo richiamo. Dati sensibili da minimizzare e proteggere con regole/consensi prima del lancio; nessun consiglio medico. |
 | Diario e foto | Presente | Voci e foto prima/dopo su Storage. Da rafforzare privacy/consensi/retention. |
 | Servizi | Migliorati in branch | CRUD, prezzo, durata, categoria, attivo, ricetta prodotti consumati, costo prodotti e margine indicativo. |
-| Appuntamenti | Migliorati in branch | CRUD, conflitti client-side, stati, duplicazione, promemoria; completamento Firestore transazionale con scarico ricetta e protezione doppio scarico, da collaudare su Firebase test. |
+| Appuntamenti | Migliorati in branch | CRUD, conflitti client-side per cabina/operatrice o con buffer spostamento domicilio, stati, duplicazione, promemoria, luogo/indirizzo/pacchetto; completamento Firestore transazionale con scarico ricetta e protezione doppio scarico, da collaudare su Firebase test. Lo scarico seduta pacchetto reale è predisposto nei tipi/collegamento, ma non ancora transazionale end-to-end. |
 | Dashboard | Presente | Dati Firestore realtime e incasso giornaliero completato. |
 | Statistiche | Completate in branch | Mensili: incasso, ticket medio, stati, grafico giornaliero, top servizi/clienti. |
 | Magazzino professionale | Implementato in branch | Prodotti con marca/categoria/unità/costi/prezzo vendita/fornitore/scadenza/barcode/soglia/obiettivo; movimenti tipizzati e tracciati; ricette servizio; riordino per fornitore con quantità consigliata, totale e messaggi; alert scorte/scadenze; valore magazzino. Demo: CRUD prodotti/fornitori, inventario rapido, CSV import/export e barcode con fallback. |
@@ -23,7 +27,7 @@ Ambito: solo `web/`. App iOS SwiftUI e Android non sono oggetto di questo piano.
 | Promemoria automatici | Backend implementato, da schedulare | Endpoint protetto da `CRON_SECRET`, selezione scadenze, claim idempotente, retry 5/15/60 minuti e invio FCM ai dispositivi del titolare. Servono credenziali Admin e cron. |
 | Operatori/ruoli | Gestione implementata, accesso da abilitare | Inviti, ruoli, attivazione/disattivazione e rimozione salvati nel centro. Accesso condiviso richiede membership e regole multi-utente. |
 | Abbonamento | Piani/trial/webhook implementati, pagamenti non attivi | Free, prova Premium 14 giorni, stato e webhook Stripe con firma verificata. Servono provider, prezzi, checkout e fatturazione. |
-| Demo Preview | Completata in branch, solo locale | Attiva solo con `NEXT_PUBLIC_DEMO_MODE=true`. Setup guidato, dashboard operativa, agenda con filtri/conflitti/spostamento/stato Non presentato, ricerca clienti, servizi modificabili, magazzino professionale con ricette, scarico al completamento, inventario, riordini, CSV e barcode; statistiche con costi/margini e link WhatsApp precompilato aperto dall’utente. Dati in `localStorage`, migrazione v1/v2→v3, nessun Firebase e nessun invio automatico. |
+| Demo Preview | Completata in branch, solo locale | Attiva solo con `NEXT_PUBLIC_DEMO_MODE=true`. Setup centro estetico/estetista indipendente (studio, domicilio o entrambi), dashboard operativa, agenda con cabina/operatrice oppure luogo/indirizzo/buffer spostamento, schede cliente estetiche, pacchetti sedute con scadenza e scarico anti-doppio-conteggio, richiami suggeriti per trattamento, servizi estetici modificabili, magazzino professionale con ricette, scarico al completamento, inventario, riordini, CSV e barcode; statistiche con costi/margini/pacchetti e link WhatsApp precompilato aperto dall’utente. Dati in `localStorage`, migrazione v1/v2/v3→v4 con normalizzazione del vecchio seed capelli/barba preservando dati personalizzati, nessun Firebase e nessun invio automatico. |
 
 ## Sicurezza e isolamento dati
 
@@ -36,10 +40,10 @@ Ambito: solo `web/`. App iOS SwiftUI e Android non sono oggetto di questo piano.
 
 ## Verifiche eseguite in branch
 
-- Vitest: 10 file, 48 test passati il 29 dicembre 2026, inclusi magazzino professionale, ricette, doppio scarico, riordini, scadenze, inventario, CSV e migrazione demo v3.
+- Vitest: 10 file, 50 test passati il 29 dicembre 2026, inclusi magazzino professionale e adattamento estetico v4: migrazione, seed coerente, pacchetti/doppio scarico seduta, richiami, conflitti cabina/operatrice e buffer domicilio.
 - ESLint: passato.
 - TypeScript `tsc --noEmit`: passato.
-- Build Next.js produzione con env Firebase finte locali e `NEXT_PUBLIC_DEMO_MODE=true`: passata, 29 pagine; `/demo` 12,9 kB, First Load JS 129 kB.
+- Build Next.js produzione con env Firebase finte locali e `NEXT_PUBLIC_DEMO_MODE=true`: passata, 29 pagine; `/demo` 16,4 kB, First Load JS 135 kB.
 - Server locale: login, manifest, service worker e icona 512 verificati via HTTP.
 - Non verificati: Firebase reale, installazione su iPhone/Android fisici, screenshot responsive su device, pagamenti, invio promemoria.
 
@@ -76,3 +80,13 @@ La proposta di hardening Firebase è documentata in `web/docs/FIREBASE_RULES_PRO
 - Demo v3: prodotti/fornitori/movimenti locali, ricette modificabili, conferma scarico al completamento, blocco giacenza insufficiente, anti-doppio-scarico, inventario rapido, ordini WhatsApp/email precompilati, import CSV con anteprima/errori, export CSV reali e scansione barcode tramite `BarcodeDetector`/camera solo se supportata dal browser, con fallback manuale.
 - App reale: campi Firestore opzionali e compatibili (`unit`, `targetQuantity`, `salePrice`, `ServiceDocument.consumptions`, metadati movimento, `stockDeductedAt`, `productCostSnapshot`). Il completamento usa `src/lib/firebase/complete-appointment.ts` in transazione: stato, prodotti, movimenti e statistiche cliente; se già completato con scarico registrato non ripete lo scarico.
 - Limite: transazione reale, regole e dati esistenti non sono stati collaudati contro Firebase test/produzione in questa iterazione. Prima del lancio servono emulator/test account, verifica concorrenza e migrazione dati reali.
+
+
+## Adattamento estetico — note tecniche
+
+- Demo v4: modalità Centro estetico con cabine/operatrici, oppure Estetista indipendente con ricezione a casa/studio, domicilio o entrambe e buffer spostamento predefinito.
+- Seed demo: ceretta, pulizia/trattamento viso, corpo/massaggio, manicure semipermanente, pedicure, laminazione ciglia; prodotti e ricette coerenti, nessun servizio capelli/barba.
+- Scheda cliente demo/reale: allergie, controindicazioni, farmaci/condizioni rilevanti dichiarate, preferenze, storico, prossimo richiamo e pacchetti. Privacy: raccogliere il minimo necessario, evitare diagnosi/consigli medici e definire consensi, retention, export/cancellazione e regole prima di dati reali.
+- Pacchetti demo: creazione, sedute residue, scadenza, alert, collegamento appuntamento e scarico seduta idempotente insieme allo scarico prodotti. App reale: `TreatmentPackageDocument` e path `treatmentPackages` predisposti; CRUD pacchetti reale e transazione completa seduta+prodotti restano da implementare/collaudare su Firebase test.
+- Richiami demo: regole suggerite (semipermanente 21 giorni, ceretta 28, laminazione/pulizia viso 42, ecc.), richiamo manuale programmato e WhatsApp precompilato senza invio automatico.
+- App reale compatibile: profilo con modalità/luogo/orari/buffer/cabine/operatrici; cliente con campi estetici opzionali; appuntamento con luogo/cabina/operatrice/indirizzo/buffer/pacchetto. Nessuna migrazione distruttiva; campi assenti restano tollerati. Non collaudato contro Firebase reale.

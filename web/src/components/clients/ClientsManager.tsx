@@ -42,6 +42,11 @@ type ClientFormState = {
   email: string;
   birthDate: string;
   notes: string;
+  allergies: string;
+  contraindications: string;
+  healthNotes: string;
+  preferences: string;
+  nextRecallDate: string;
 };
 
 type ContactPickerContact = {
@@ -68,7 +73,12 @@ const emptyClientForm: ClientFormState = {
   phone: "",
   email: "",
   birthDate: "",
-  notes: ""
+  notes: "",
+  allergies: "",
+  contraindications: "",
+  healthNotes: "",
+  preferences: "",
+  nextRecallDate: ""
 };
 
 function normalize(value: string | null | undefined) {
@@ -250,7 +260,12 @@ export function ClientsManager({ androidChromeHidden = false }: { androidChromeH
       phone: client.phone,
       email: client.email ?? "",
       birthDate: client.birthDate ?? "",
-      notes: client.notes ?? ""
+      notes: client.notes ?? "",
+      allergies: client.allergies ?? "",
+      contraindications: client.contraindications ?? "",
+      healthNotes: client.healthNotes ?? "",
+      preferences: client.preferences ?? "",
+      nextRecallDate: client.nextRecallDate ?? ""
     });
     setIsFormOpen(true);
     router.replace(routes.clients);
@@ -316,7 +331,7 @@ export function ClientsManager({ androidChromeHidden = false }: { androidChromeH
   const filteredClients = useMemo(() => {
     const term = normalize(search);
     const filtered = clients.filter((client) => {
-      const haystack = [client.name, client.surname, client.phone, client.email, client.notes ?? ""].join(" ");
+      const haystack = [client.name, client.surname, client.phone, client.email, client.notes ?? "", client.allergies ?? "", client.contraindications ?? "", client.preferences ?? ""].join(" ");
       return normalize(haystack).includes(term);
     });
 
@@ -373,7 +388,12 @@ export function ClientsManager({ androidChromeHidden = false }: { androidChromeH
       phone: client.phone,
       email: client.email ?? "",
       birthDate: client.birthDate ?? "",
-      notes: client.notes ?? ""
+      notes: client.notes ?? "",
+      allergies: client.allergies ?? "",
+      contraindications: client.contraindications ?? "",
+      healthNotes: client.healthNotes ?? "",
+      preferences: client.preferences ?? "",
+      nextRecallDate: client.nextRecallDate ?? ""
     });
     setError("");
     setSuccess("");
@@ -416,6 +436,11 @@ export function ClientsManager({ androidChromeHidden = false }: { androidChromeH
       email: form.email.trim(),
       birthDate: form.birthDate || null,
       notes: form.notes.trim() || null,
+      allergies: form.allergies.trim() || null,
+      contraindications: form.contraindications.trim() || null,
+      healthNotes: form.healthNotes.trim() || null,
+      preferences: form.preferences.trim() || null,
+      nextRecallDate: form.nextRecallDate || null,
       photoUrl: null,
       source: "manual" as const,
       updatedAt: serverTimestamp()
@@ -818,7 +843,15 @@ export function ClientsManager({ androidChromeHidden = false }: { androidChromeH
               <FormField label="Email" name="email" type="email" value={form.email} onChange={(event) => updateField("email", event.target.value)} disabled={isSubmitting} />
               <FormField label="Data nascita" name="birthDate" type="date" value={form.birthDate} onChange={(event) => updateField("birthDate", event.target.value)} disabled={isSubmitting} />
             </div>
-            <TextAreaField label="Note" name="notes" value={form.notes} onChange={(event) => updateField("notes", event.target.value)} placeholder="Preferenze, allergie, promemoria utili." disabled={isSubmitting} />
+            <p className="text-[13px] text-beauty-muted">Registra solo informazioni utili al trattamento e fornite dalla cliente. NovaBeauty non fornisce consigli medici.</p>
+            <div className="grid gap-4 md:grid-cols-2">
+              <TextAreaField label="Allergie / sensibilità dichiarate" name="allergies" value={form.allergies} onChange={(event) => updateField("allergies", event.target.value)} placeholder="Es. profumi, adesivi, lattice" disabled={isSubmitting} />
+              <TextAreaField label="Controindicazioni / attenzioni" name="contraindications" value={form.contraindications} onChange={(event) => updateField("contraindications", event.target.value)} placeholder="Es. evitare zona irritata, verificare prima" disabled={isSubmitting} />
+              <TextAreaField label="Farmaci / condizioni rilevanti dichiarate" name="healthNotes" value={form.healthNotes} onChange={(event) => updateField("healthNotes", event.target.value)} placeholder="Solo se rilevante e dichiarato dalla cliente" disabled={isSubmitting} />
+              <TextAreaField label="Preferenze" name="preferences" value={form.preferences} onChange={(event) => updateField("preferences", event.target.value)} placeholder="Pressione, colori, profumi, orari" disabled={isSubmitting} />
+              <FormField label="Prossimo richiamo" name="nextRecallDate" type="date" value={form.nextRecallDate} onChange={(event) => updateField("nextRecallDate", event.target.value)} disabled={isSubmitting} />
+            </div>
+            <TextAreaField label="Note generali" name="notes" value={form.notes} onChange={(event) => updateField("notes", event.target.value)} placeholder="Altre informazioni utili." disabled={isSubmitting} />
             <div className="flex flex-col gap-3 sm:flex-row">
               <PrimaryButton type="submit" disabled={isSubmitting}>
                 {isSubmitting ? "Salvataggio..." : isEditing ? "Salva modifiche" : "Crea cliente"}

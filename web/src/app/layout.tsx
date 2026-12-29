@@ -7,7 +7,7 @@ export const metadata: Metadata = {
     default: "NovaBeauty",
     template: "%s | NovaBeauty"
   },
-  description: "Gestionale PWA mobile-first per estetiste.",
+  description: "NovaBeauty: gestionale PWA per estetiste e centri estetici. Agenda, clienti, trattamenti, pacchetti e magazzino.",
   applicationName: "NovaBeauty",
   appleWebApp: {
     capable: true,

@@ -293,7 +293,7 @@ export function DemoInventory({ state, setState, announce, fail }: Props) {
       {totalAlerts ? <p className="rounded-beauty border border-beauty-danger/40 bg-beauty-danger/10 px-4 py-3 font-medium" role="alert">Controlla {totalAlerts} alert tra scorte e scadenze.</p> : null}
 
       <div className={`${cardClass} grid gap-4 sm:grid-cols-2 lg:grid-cols-4`}>
-        <Field label="Cerca nome, marca, barcode o fornitore"><input className={inputClass} type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Es. colore, 8000…" /></Field>
+        <Field label="Cerca nome, marca, barcode o fornitore"><input className={inputClass} type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Es. cera, maschera viso, 8000…" /></Field>
         <Field label="Categoria"><select className={inputClass} value={category} onChange={(e) => setCategory(e.target.value)}>{categories.map((item) => <option key={item}>{item}</option>)}</select></Field>
         <Field label="Fornitore"><select className={inputClass} value={supplierFilter} onChange={(e) => setSupplierFilter(e.target.value)}><option value="tutti">Tutti</option><option value="nessuno">Senza fornitore</option>{state.suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</select></Field>
         <Field label="Stato"><select className={inputClass} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}><option value="tutti">Tutti</option><option value="ok">OK</option><option value="sotto_scorta">Sotto scorta</option><option value="esaurito">Esaurito</option><option value="in_scadenza">In scadenza</option><option value="scaduto">Scaduto</option></select></Field>

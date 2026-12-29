@@ -4,6 +4,7 @@ export const profilePath = (userId: string) => `novabeautyUsers/${userId}/profil
 export const settingsPath = (userId: string) => `novabeautyUsers/${userId}/settings/main`;
 export const clientsPath = (userId: string) => `novabeautyUsers/${userId}/clients`;
 export const servicesPath = (userId: string) => `novabeautyUsers/${userId}/services`;
+export const treatmentPackagesPath = (userId: string) => `novabeautyUsers/${userId}/treatmentPackages`;
 export const appointmentsPath = (userId: string) => `novabeautyUsers/${userId}/appointments`;
 export const productsPath = (userId: string) => `novabeautyUsers/${userId}/products`;
 export const suppliersPath = (userId: string) => `novabeautyUsers/${userId}/suppliers`;

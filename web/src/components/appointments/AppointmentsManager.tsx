@@ -53,6 +53,12 @@ type AppointmentFormState = {
   notes: string;
   status: AppointmentStatus;
   reminderMinutes: string;
+  locationType: "centro" | "studio" | "domicilio";
+  room: string;
+  operatorName: string;
+  address: string;
+  travelBufferMinutes: string;
+  packageId: string;
 };
 
 const emptyForm: AppointmentFormState = {
@@ -65,7 +71,13 @@ const emptyForm: AppointmentFormState = {
   price: "0",
   notes: "",
   status: "Prenotato",
-  reminderMinutes: "1440"
+  reminderMinutes: "1440",
+  locationType: "centro",
+  room: "",
+  operatorName: "",
+  address: "",
+  travelBufferMinutes: "20",
+  packageId: ""
 };
 
 const statuses: AppointmentStatus[] = ["Prenotato", "Confermato", "Completato", "Annullato"];
@@ -97,7 +109,13 @@ function appointmentToForm(appointment: AppointmentItem): AppointmentFormState {
     price: String(appointment.price),
     notes: appointment.notes ?? "",
     status: appointment.status,
-    reminderMinutes: String(appointment.reminderMinutes ?? 0)
+    reminderMinutes: String(appointment.reminderMinutes ?? 0),
+    locationType: appointment.locationType ?? "centro",
+    room: appointment.room ?? "",
+    operatorName: appointment.operatorName ?? "",
+    address: appointment.address ?? "",
+    travelBufferMinutes: String(appointment.travelBufferMinutes ?? 20),
+    packageId: appointment.packageId ?? ""
   };
 }
 
@@ -181,16 +199,26 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
   }
 
   function hasConflict(startTime: string, durationMinutes: number, excludeAppointmentId?: string) {
+    const relevant = appointments.filter((appointment) => {
+      if (form.locationType !== "centro") return true;
+      const sameRoom = Boolean(form.room.trim() && appointment.room && form.room.trim() === appointment.room);
+      const sameOperator = Boolean(form.operatorName.trim() && appointment.operatorName && form.operatorName.trim() === appointment.operatorName);
+      return (!form.room.trim() && !form.operatorName.trim()) || (!appointment.room && !appointment.operatorName) || sameRoom || sameOperator;
+    });
     return Boolean(
       findAppointmentConflict(
-        appointments.map((appointment) => ({
+        relevant.map((appointment) => ({
           id: appointment.id,
           date: appointment.date.toDate().toISOString().slice(0, 10),
           time: appointment.startTime,
-          durationMinutes: appointment.durationMinutes,
+          durationMinutes: appointment.durationMinutes + (appointment.locationType === "domicilio" ? appointment.travelBufferMinutes ?? 0 : 0),
           status: appointment.status
         })),
-        { date: form.date, time: startTime, durationMinutes },
+        {
+          date: form.date,
+          time: startTime,
+          durationMinutes: durationMinutes + (form.locationType === "domicilio" ? Number(form.travelBufferMinutes || 0) : 0)
+        },
         excludeAppointmentId
       )
     );
@@ -244,6 +272,12 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
       notes: form.notes.trim() || null,
       status: shouldCompleteWithStock ? "Confermato" as AppointmentStatus : form.status,
       reminderMinutes: Number(form.reminderMinutes || 0),
+      locationType: form.locationType,
+      room: form.locationType === "centro" ? form.room.trim() || null : null,
+      operatorName: form.locationType === "centro" ? form.operatorName.trim() || null : null,
+      address: form.locationType === "domicilio" ? form.address.trim() || null : null,
+      travelBufferMinutes: form.locationType === "domicilio" ? Math.max(0, Math.min(180, Number(form.travelBufferMinutes || 0))) : 0,
+      packageId: form.packageId.trim() || null,
       updatedAt: serverTimestamp()
     };
 
@@ -439,6 +473,27 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
                 <span className="block text-[12px] font-normal text-beauty-muted">Preferenza salvata sull&apos;appuntamento; l&apos;invio automatico richiede il servizio promemoria server.</span>
               </label>
               <FormField label="Prezzo" name="price" type="number" min={0} step="0.01" value={form.price} onChange={(event) => updateField("price", event.target.value)} />
+              <label className="block space-y-2 text-[15px] font-medium">
+                <span>Luogo trattamento</span>
+                <select className="h-11 w-full rounded-beauty border border-beauty-border bg-beauty-card px-3 text-beauty-text outline-none" value={form.locationType} onChange={(event) => updateField("locationType", event.target.value)}>
+                  <option value="centro">Centro estetico</option>
+                  <option value="studio">Casa / studio estetista</option>
+                  <option value="domicilio">Domicilio cliente</option>
+                </select>
+              </label>
+              {form.locationType === "centro" ? (
+                <>
+                  <FormField label="Cabina" name="room" value={form.room} onChange={(event) => updateField("room", event.target.value)} placeholder="Cabina 1" />
+                  <FormField label="Operatrice" name="operatorName" value={form.operatorName} onChange={(event) => updateField("operatorName", event.target.value)} placeholder="Nome operatrice" />
+                </>
+              ) : null}
+              {form.locationType === "domicilio" ? (
+                <>
+                  <FormField label="Indirizzo cliente" name="address" value={form.address} onChange={(event) => updateField("address", event.target.value)} placeholder="Via, civico, città" />
+                  <FormField label="Spostamento dopo (minuti)" name="travelBufferMinutes" type="number" min={0} max={180} step={5} value={form.travelBufferMinutes} onChange={(event) => updateField("travelBufferMinutes", event.target.value)} />
+                </>
+              ) : null}
+              <FormField label="ID pacchetto sedute (facoltativo)" name="packageId" value={form.packageId} onChange={(event) => updateField("packageId", event.target.value)} placeholder="Collegamento pacchetto da completare in app" />
             </div>
             <TextAreaField label="Note" name="notes" value={form.notes} onChange={(event) => updateField("notes", event.target.value)} />
             {error ? <ErrorMessage message={error} /> : null}
@@ -478,7 +533,7 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
                     {formatDate(appointment.date)} - {appointment.startTime}-{appointment.endTime} - {appointment.serviceName}
                   </p>
                   <p className="mt-1 text-[12px] text-beauty-subtle">
-                    {appointment.durationMinutes} min - {formatCurrency(appointment.price)} - {appointment.reminderMinutes ? `Promemoria ${appointment.reminderMinutes >= 1440 ? `${appointment.reminderMinutes / 1440} giorno/i prima` : `${appointment.reminderMinutes} minuti prima`}` : "Promemoria disattivato"} - {appointment.notes ?? "Nessuna nota"}
+                    {appointment.durationMinutes} min - {formatCurrency(appointment.price)} - {appointment.locationType === "domicilio" ? `Domicilio${appointment.address ? `: ${appointment.address}` : ""}, spostamento ${appointment.travelBufferMinutes ?? 0} min` : appointment.locationType === "studio" ? "Casa/studio" : `${appointment.room ?? "Cabina da assegnare"}, ${appointment.operatorName ?? "operatrice da assegnare"}`} - {appointment.reminderMinutes ? `Promemoria ${appointment.reminderMinutes >= 1440 ? `${appointment.reminderMinutes / 1440} giorno/i prima` : `${appointment.reminderMinutes} minuti prima`}` : "Promemoria disattivato"} - {appointment.notes ?? "Nessuna nota"}
                   </p>
                 </div>
               </div>

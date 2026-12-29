@@ -41,7 +41,7 @@ export default function LoginPage() {
       <div className="space-y-2">
         <h1 className="text-[32px] font-bold">Accedi</h1>
         <p className="text-[15px] text-beauty-muted">
-          Entra nel tuo spazio NovaBeauty con email e password.
+          Entra nel tuo spazio NovaBeauty per estetiste e centri estetici.
         </p>
       </div>
       <form className="space-y-4" onSubmit={handleSubmit}>
@@ -73,7 +73,7 @@ export default function LoginPage() {
           className="flex h-12 w-full items-center justify-center rounded-[15px] border border-beauty-primary bg-beauty-surface px-5 text-[15px] font-semibold text-beauty-primary"
           href={routes.demo}
         >
-          Entra in demo
+          Entra nella demo estetica
         </Link>
       ) : null}
       <div className="space-y-2 text-center text-[13px] text-beauty-muted">

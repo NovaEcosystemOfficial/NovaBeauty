@@ -9,13 +9,37 @@ import {
   type ServiceConsumption
 } from "@/lib/magazzino/inventory";
 
-export type DemoClient = { id: string; name: string; phone: string; notes: string };
+export type DemoClient = {
+  id: string;
+  name: string;
+  phone: string;
+  notes: string;
+  allergies: string;
+  contraindications: string;
+  healthNotes: string;
+  preferences: string;
+  nextRecallDate: string | null;
+};
 export type DemoService = {
   id: string;
   name: string;
+  category: string;
   durationMinutes: number;
   price: number;
+  recallAfterDays: number | null;
   consumptions: ServiceConsumption[];
+};
+export type DemoTreatmentPackage = {
+  id: string;
+  clientId: string;
+  serviceId: string;
+  name: string;
+  totalSessions: number;
+  usedSessions: number;
+  price: number;
+  purchasedAt: string;
+  expiresAt: string | null;
+  notes: string;
 };
 export type DemoSupplier = { id: string; name: string; phone: string; whatsapp: string; email: string; notes: string };
 export type DemoStockMovement = {
@@ -52,6 +76,8 @@ export type DemoAppointmentStatus =
   | "Completato"
   | "Annullato"
   | "Non presentato";
+export type DemoWorkLocation = "studio" | "domicilio" | "entrambi";
+export type DemoAppointmentLocation = "centro" | "studio" | "domicilio";
 export type DemoAppointment = {
   id: string;
   clientId: string;
@@ -60,17 +86,28 @@ export type DemoAppointment = {
   time: string;
   status: DemoAppointmentStatus;
   notes: string;
+  locationType: DemoAppointmentLocation;
+  room: string;
+  operatorName: string;
+  address: string;
+  travelBufferMinutes: number;
+  packageId: string | null;
+  packageSessionDeductedAt: string | null;
   stockDeductedAt: string | null;
   productCostSnapshot: number | null;
 };
 export type DemoBusiness = {
   name: string;
-  type: "Centro estetico" | "Parrucchiere" | "Barber shop";
+  mode: "Centro estetico" | "Estetista indipendente";
+  workLocation: DemoWorkLocation;
   openingTime: string;
   closingTime: string;
+  defaultTravelBufferMinutes: number;
+  rooms: string[];
+  operators: string[];
 };
 export type DemoState = {
-  version: 3;
+  version: 4;
   business: DemoBusiness;
   onboardingCompleted: boolean;
   clients: DemoClient[];
@@ -79,6 +116,7 @@ export type DemoState = {
   suppliers: DemoSupplier[];
   stockMovements: DemoStockMovement[];
   appointments: DemoAppointment[];
+  packages: DemoTreatmentPackage[];
 };
 
 export const DEMO_STORAGE_KEY = "novabeauty-demo-v1";
@@ -100,56 +138,72 @@ function isoDate(offsetDays: number, base = new Date()) {
 
 export function createDemoSuppliers(): DemoSupplier[] {
   return [
-    { id: "supplier-1", name: "Beauty Pro Distribuzione", phone: "02 555 0101", whatsapp: "333 555 0101", email: "ordini@example.com", notes: "Consegna 48 ore" },
-    { id: "supplier-2", name: "Estetica Forniture", phone: "06 555 0202", whatsapp: "340 555 0202", email: "vendite@example.com", notes: "Prodotti viso e corpo" }
+    { id: "supplier-1", name: "Estetica Pro Distribuzione", phone: "02 555 0101", whatsapp: "333 555 0101", email: "ordini@example.com", notes: "Cera, monouso e unghie · consegna 48 ore" },
+    { id: "supplier-2", name: "Derma Soul Forniture", phone: "06 555 0202", whatsapp: "340 555 0202", email: "vendite@example.com", notes: "Prodotti viso, corpo e ciglia" }
   ];
 }
 
 export function createDemoProducts(base = new Date()): DemoProduct[] {
   return [
-    { id: "product-1", name: "Shampoo professionale 1L", brand: "Nova Hair", category: "Capelli", quantity: 6, threshold: 3, targetQuantity: 10, unit: "pz", purchasePrice: 9, salePrice: 18, supplierId: "supplier-1", expiryDate: isoDate(180, base), barcode: "800000000001" },
-    { id: "product-2", name: "Colore biondo cenere", brand: "Chroma", category: "Colore", quantity: 2, threshold: 4, targetQuantity: 12, unit: "tubetti", purchasePrice: 8, salePrice: 0, supplierId: "supplier-1", expiryDate: isoDate(90, base), barcode: "800000000002" },
-    { id: "product-3", name: "Ossidante 20 volumi", brand: "Chroma", category: "Colore", quantity: 3, threshold: 3, targetQuantity: 8, unit: "pz", purchasePrice: 5, salePrice: 0, supplierId: "supplier-1", expiryDate: isoDate(20, base), barcode: "800000000003" },
-    { id: "product-4", name: "Olio barba", brand: "Barber Lab", category: "Barba", quantity: 8, threshold: 3, targetQuantity: 10, unit: "pz", purchasePrice: 6, salePrice: 16, supplierId: "supplier-1", expiryDate: isoDate(240, base), barcode: "800000000004" },
-    { id: "product-5", name: "Maschera viso idratante", brand: "Derma Soul", category: "Viso", quantity: 1, threshold: 3, targetQuantity: 8, unit: "pz", purchasePrice: 12, salePrice: 28, supplierId: "supplier-2", expiryDate: isoDate(-2, base), barcode: "800000000005" },
-    { id: "product-6", name: "Crema lenitiva viso", brand: "Derma Soul", category: "Viso", quantity: 0, threshold: 2, targetQuantity: 6, unit: "pz", purchasePrice: 10, salePrice: 24, supplierId: "supplier-2", expiryDate: isoDate(120, base), barcode: "800000000006" }
+    { id: "product-1", name: "Detergente viso delicato 500 ml", brand: "Derma Soul", category: "Viso", quantity: 5, threshold: 2, targetQuantity: 8, unit: "pz", purchasePrice: 11, salePrice: 24, supplierId: "supplier-2", expiryDate: isoDate(180, base), barcode: "800000000001" },
+    { id: "product-2", name: "Cera liposolubile al miele 800 ml", brand: "Estetica Pro", category: "Ceretta", quantity: 2, threshold: 3, targetQuantity: 8, unit: "barattoli", purchasePrice: 9, salePrice: 0, supplierId: "supplier-1", expiryDate: isoDate(150, base), barcode: "800000000002" },
+    { id: "product-3", name: "Strisce ceretta TNT", brand: "Estetica Pro", category: "Monouso", quantity: 240, threshold: 100, targetQuantity: 500, unit: "pz", purchasePrice: 0.04, salePrice: 0, supplierId: "supplier-1", expiryDate: isoDate(365, base), barcode: "800000000003" },
+    { id: "product-4", name: "Olio massaggio neutro 1L", brand: "Derma Soul", category: "Corpo", quantity: 4, threshold: 2, targetQuantity: 6, unit: "pz", purchasePrice: 13, salePrice: 0, supplierId: "supplier-2", expiryDate: isoDate(240, base), barcode: "800000000004" },
+    { id: "product-5", name: "Maschera viso idratante", brand: "Derma Soul", category: "Viso", quantity: 2, threshold: 3, targetQuantity: 8, unit: "pz", purchasePrice: 12, salePrice: 28, supplierId: "supplier-2", expiryDate: isoDate(18, base), barcode: "800000000005" },
+    { id: "product-6", name: "Crema lenitiva post-trattamento", brand: "Derma Soul", category: "Viso", quantity: 1, threshold: 2, targetQuantity: 6, unit: "pz", purchasePrice: 10, salePrice: 24, supplierId: "supplier-2", expiryDate: isoDate(120, base), barcode: "800000000006" },
+    { id: "product-7", name: "Base semipermanente trasparente", brand: "Nail Soul", category: "Unghie", quantity: 3, threshold: 2, targetQuantity: 6, unit: "pz", purchasePrice: 8, salePrice: 0, supplierId: "supplier-1", expiryDate: isoDate(200, base), barcode: "800000000007" },
+    { id: "product-8", name: "Kit laminazione ciglia", brand: "Lash Soul", category: "Ciglia e sopracciglia", quantity: 1, threshold: 2, targetQuantity: 4, unit: "kit", purchasePrice: 18, salePrice: 0, supplierId: "supplier-2", expiryDate: isoDate(75, base), barcode: "800000000008" }
   ];
 }
 
 export function createDemoState(base = new Date()): DemoState {
   return {
-    version: 3,
+    version: 4,
     business: {
-      name: "Studio Nova Demo",
-      type: "Centro estetico",
+      name: "Centro Estetico Nova Demo",
+      mode: "Centro estetico",
+      workLocation: "studio",
       openingTime: "09:00",
-      closingTime: "19:00"
+      closingTime: "19:00",
+      defaultTravelBufferMinutes: 20,
+      rooms: ["Cabina 1", "Cabina 2"],
+      operators: ["Giulia", "Martina"]
     },
     onboardingCompleted: false,
     clients: [
-      { id: "client-1", name: "Giulia Romano", phone: "333 123 4567", notes: "Preferisce appuntamenti al mattino" },
-      { id: "client-2", name: "Marco Bianchi", phone: "340 987 6543", notes: "Barba e capelli ogni 3 settimane" },
-      { id: "client-3", name: "Sara Conti", phone: "347 555 0198", notes: "Pelle sensibile" },
-      { id: "client-4", name: "Luca Ferrari", phone: "328 444 2211", notes: "Nuovo cliente" },
-      { id: "client-5", name: "Elena Greco", phone: "339 222 3344", notes: "Da richiamare dopo no-show" }
+      { id: "client-1", name: "Giulia Romano", phone: "333 123 4567", notes: "Preferisce appuntamenti al mattino", allergies: "Nessuna allergia dichiarata", contraindications: "", healthNotes: "", preferences: "Pressione delicata, profumi leggeri", nextRecallDate: isoDate(2, base) },
+      { id: "client-2", name: "Francesca Bianchi", phone: "340 987 6543", notes: "Semipermanente ogni 3 settimane", allergies: "Sensibilità dichiarata ad alcuni adesivi", contraindications: "Verificare sempre lo stato delle unghie prima del refill", healthNotes: "", preferences: "Colori nude", nextRecallDate: isoDate(-1, base) },
+      { id: "client-3", name: "Sara Conti", phone: "347 555 0198", notes: "Pelle sensibile", allergies: "Profumi intensi", contraindications: "Evitare prodotti non testati su di lei", healthNotes: "Informazioni fornite dalla cliente, da verificare a ogni trattamento", preferences: "Trattamenti lenitivi", nextRecallDate: null },
+      { id: "client-4", name: "Chiara Ferrari", phone: "328 444 2211", notes: "Nuova cliente", allergies: "", contraindications: "", healthNotes: "", preferences: "Ceretta delicata", nextRecallDate: null },
+      { id: "client-5", name: "Elena Greco", phone: "339 222 3344", notes: "Da richiamare dopo no-show", allergies: "", contraindications: "", healthNotes: "", preferences: "Massaggio rilassante", nextRecallDate: isoDate(0, base) }
     ],
     services: [
-      { id: "service-1", name: "Taglio e piega", durationMinutes: 60, price: 45, consumptions: [{ productId: "product-1", quantity: 0.05, unit: "pz" }] },
-      { id: "service-2", name: "Colore completo", durationMinutes: 120, price: 85, consumptions: [{ productId: "product-2", quantity: 1, unit: "tubetti" }, { productId: "product-3", quantity: 0.5, unit: "pz" }] },
-      { id: "service-3", name: "Trattamento viso", durationMinutes: 75, price: 65, consumptions: [{ productId: "product-5", quantity: 0.2, unit: "pz" }, { productId: "product-6", quantity: 0.1, unit: "pz" }] },
-      { id: "service-4", name: "Barba premium", durationMinutes: 45, price: 30, consumptions: [{ productId: "product-4", quantity: 0.05, unit: "pz" }] }
+      { id: "service-1", name: "Pulizia viso", category: "Viso", durationMinutes: 60, price: 55, recallAfterDays: 42, consumptions: [{ productId: "product-1", quantity: 0.05, unit: "pz" }, { productId: "product-5", quantity: 0.15, unit: "pz" }, { productId: "product-6", quantity: 0.05, unit: "pz" }] },
+      { id: "service-2", name: "Ceretta completa", category: "Ceretta", durationMinutes: 60, price: 45, recallAfterDays: 28, consumptions: [{ productId: "product-2", quantity: 0.25, unit: "barattoli" }, { productId: "product-3", quantity: 24, unit: "pz" }] },
+      { id: "service-3", name: "Trattamento viso idratante", category: "Viso", durationMinutes: 75, price: 70, recallAfterDays: 35, consumptions: [{ productId: "product-1", quantity: 0.04, unit: "pz" }, { productId: "product-5", quantity: 0.2, unit: "pz" }, { productId: "product-6", quantity: 0.08, unit: "pz" }] },
+      { id: "service-4", name: "Massaggio rilassante", category: "Corpo", durationMinutes: 60, price: 60, recallAfterDays: 30, consumptions: [{ productId: "product-4", quantity: 0.05, unit: "pz" }] },
+      { id: "service-5", name: "Manicure semipermanente", category: "Unghie", durationMinutes: 60, price: 35, recallAfterDays: 21, consumptions: [{ productId: "product-7", quantity: 0.04, unit: "pz" }] },
+      { id: "service-6", name: "Pedicure estetico", category: "Unghie", durationMinutes: 60, price: 40, recallAfterDays: 35, consumptions: [{ productId: "product-6", quantity: 0.04, unit: "pz" }] },
+      { id: "service-7", name: "Laminazione ciglia", category: "Ciglia e sopracciglia", durationMinutes: 60, price: 55, recallAfterDays: 42, consumptions: [{ productId: "product-8", quantity: 0.12, unit: "kit" }] },
+      { id: "service-8", name: "Trattamento corpo drenante", category: "Corpo", durationMinutes: 75, price: 75, recallAfterDays: 14, consumptions: [{ productId: "product-4", quantity: 0.06, unit: "pz" }, { productId: "product-6", quantity: 0.05, unit: "pz" }] }
     ],
     products: createDemoProducts(base),
     suppliers: createDemoSuppliers(),
     stockMovements: [],
+    packages: [
+      { id: "package-1", clientId: "client-3", serviceId: "service-3", name: "Pacchetto viso 5 sedute", totalSessions: 5, usedSessions: 2, price: 300, purchasedAt: isoDate(-35, base), expiresAt: isoDate(12, base), notes: "Sedute residue da programmare" },
+      { id: "package-2", clientId: "client-5", serviceId: "service-4", name: "Pacchetto massaggi 4 sedute", totalSessions: 4, usedSessions: 3, price: 210, purchasedAt: isoDate(-70, base), expiresAt: isoDate(5, base), notes: "Ultima seduta in scadenza" },
+      { id: "package-3", clientId: "client-2", serviceId: "service-5", name: "Semipermanente 3 sedute", totalSessions: 3, usedSessions: 3, price: 90, purchasedAt: isoDate(-65, base), expiresAt: isoDate(-2, base), notes: "Pacchetto concluso" }
+    ],
     appointments: [
-      { id: "appointment-1", clientId: "client-1", serviceId: "service-1", date: isoDate(0, base), time: "09:30", status: "Confermato", notes: "", stockDeductedAt: null, productCostSnapshot: null },
-      { id: "appointment-2", clientId: "client-2", serviceId: "service-4", date: isoDate(0, base), time: "11:00", status: "Prenotato", notes: "", stockDeductedAt: null, productCostSnapshot: null },
-      { id: "appointment-3", clientId: "client-3", serviceId: "service-3", date: isoDate(0, base), time: "15:30", status: "Prenotato", notes: "Test patch già effettuato", stockDeductedAt: null, productCostSnapshot: null },
-      { id: "appointment-4", clientId: "client-4", serviceId: "service-1", date: isoDate(1, base), time: "10:00", status: "Confermato", notes: "", stockDeductedAt: null, productCostSnapshot: null },
-      { id: "appointment-5", clientId: "client-1", serviceId: "service-2", date: isoDate(-2, base), time: "14:00", status: "Completato", notes: "", stockDeductedAt: "demo-seed", productCostSnapshot: 10.5 },
-      { id: "appointment-6", clientId: "client-3", serviceId: "service-3", date: isoDate(-5, base), time: "16:00", status: "Completato", notes: "", stockDeductedAt: "demo-seed", productCostSnapshot: 3.4 },
-      { id: "appointment-7", clientId: "client-5", serviceId: "service-3", date: isoDate(-9, base), time: "12:00", status: "Non presentato", notes: "Da richiamare", stockDeductedAt: null, productCostSnapshot: null }
+      { id: "appointment-1", clientId: "client-1", serviceId: "service-1", date: isoDate(0, base), time: "09:30", status: "Confermato", notes: "", locationType: "centro", room: "Cabina 1", operatorName: "Giulia", address: "", travelBufferMinutes: 0, packageId: null, packageSessionDeductedAt: null, stockDeductedAt: null, productCostSnapshot: null },
+      { id: "appointment-2", clientId: "client-4", serviceId: "service-2", date: isoDate(0, base), time: "11:00", status: "Prenotato", notes: "Prima ceretta con noi", locationType: "centro", room: "Cabina 2", operatorName: "Martina", address: "", travelBufferMinutes: 0, packageId: null, packageSessionDeductedAt: null, stockDeductedAt: null, productCostSnapshot: null },
+      { id: "appointment-3", clientId: "client-3", serviceId: "service-3", date: isoDate(0, base), time: "15:30", status: "Prenotato", notes: "Usare linea lenitiva già testata", locationType: "centro", room: "Cabina 1", operatorName: "Giulia", address: "", travelBufferMinutes: 0, packageId: "package-1", packageSessionDeductedAt: null, stockDeductedAt: null, productCostSnapshot: null },
+      { id: "appointment-4", clientId: "client-2", serviceId: "service-5", date: isoDate(1, base), time: "10:00", status: "Confermato", notes: "", locationType: "centro", room: "Cabina 2", operatorName: "Martina", address: "", travelBufferMinutes: 0, packageId: null, packageSessionDeductedAt: null, stockDeductedAt: null, productCostSnapshot: null },
+      { id: "appointment-5", clientId: "client-1", serviceId: "service-2", date: isoDate(-28, base), time: "14:00", status: "Completato", notes: "", locationType: "centro", room: "Cabina 2", operatorName: "Martina", address: "", travelBufferMinutes: 0, packageId: null, packageSessionDeductedAt: null, stockDeductedAt: "demo-seed", productCostSnapshot: 3.21 },
+      { id: "appointment-6", clientId: "client-3", serviceId: "service-3", date: isoDate(-7, base), time: "16:00", status: "Completato", notes: "", locationType: "centro", room: "Cabina 1", operatorName: "Giulia", address: "", travelBufferMinutes: 0, packageId: "package-1", packageSessionDeductedAt: "demo-seed", stockDeductedAt: "demo-seed", productCostSnapshot: 3.64 },
+      { id: "appointment-7", clientId: "client-5", serviceId: "service-4", date: isoDate(-9, base), time: "12:00", status: "Non presentato", notes: "Da richiamare", locationType: "centro", room: "Cabina 1", operatorName: "Giulia", address: "", travelBufferMinutes: 0, packageId: "package-2", packageSessionDeductedAt: null, stockDeductedAt: null, productCostSnapshot: null },
+      { id: "appointment-8", clientId: "client-2", serviceId: "service-5", date: isoDate(-21, base), time: "10:30", status: "Completato", notes: "", locationType: "centro", room: "Cabina 2", operatorName: "Martina", address: "", travelBufferMinutes: 0, packageId: "package-3", packageSessionDeductedAt: "demo-seed", stockDeductedAt: "demo-seed", productCostSnapshot: 0.32 }
     ]
   };
 }
@@ -176,21 +230,44 @@ export function migrateDemoState(value: unknown): DemoState | null {
   const clients = parsed.clients.flatMap((item, index) => {
     const client = asRecord(item);
     if (!client || !text(client.name).trim()) return [];
+    const legacySeed = defaults.clients.find((item) => item.id === text(client.id));
+    const replaceLegacyClient =
+      (text(client.id) === "client-2" && text(client.name) === "Marco Bianchi") ||
+      (text(client.id) === "client-4" && text(client.name) === "Luca Ferrari");
     return [{
       id: text(client.id, `client-migrated-${index + 1}`),
-      name: text(client.name),
+      name: replaceLegacyClient && legacySeed ? legacySeed.name : text(client.name),
       phone: text(client.phone),
-      notes: text(client.notes)
+      notes: replaceLegacyClient && legacySeed ? legacySeed.notes : text(client.notes),
+      allergies: text(client.allergies, legacySeed?.allergies ?? ""),
+      contraindications: text(client.contraindications, legacySeed?.contraindications ?? ""),
+      healthNotes: text(client.healthNotes, legacySeed?.healthNotes ?? ""),
+      preferences: text(client.preferences, legacySeed?.preferences ?? ""),
+      nextRecallDate: /^\d{4}-\d{2}-\d{2}$/.test(text(client.nextRecallDate))
+        ? text(client.nextRecallDate)
+        : legacySeed?.nextRecallDate ?? null
     }];
   });
   const services = parsed.services.flatMap((item, index) => {
     const service = asRecord(item);
     if (!service || !text(service.name).trim()) return [];
+    const legacySeed = defaults.services.find((item) => item.id === text(service.id));
+    const replaceLegacyService =
+      (text(service.id) === "service-1" && text(service.name) === "Taglio e piega") ||
+      (text(service.id) === "service-2" && text(service.name) === "Colore completo") ||
+      (text(service.id) === "service-4" && text(service.name) === "Barba premium");
     return [{
       id: text(service.id, `service-migrated-${index + 1}`),
-      name: text(service.name),
-      durationMinutes: Math.max(5, Math.round(finiteNumber(service.durationMinutes, 60))),
-      price: Math.max(0, finiteNumber(service.price, 0)),
+      name: replaceLegacyService && legacySeed ? legacySeed.name : text(service.name),
+      category: text(service.category, legacySeed?.category ?? "Estetica"),
+      durationMinutes: replaceLegacyService && legacySeed
+        ? legacySeed.durationMinutes
+        : Math.max(5, Math.round(finiteNumber(service.durationMinutes, 60))),
+      price: replaceLegacyService && legacySeed ? legacySeed.price : Math.max(0, finiteNumber(service.price, 0)),
+      recallAfterDays:
+        typeof service.recallAfterDays === "number" && service.recallAfterDays > 0
+          ? Math.round(service.recallAfterDays)
+          : legacySeed?.recallAfterDays ?? suggestedRecallDays(text(service.name)),
       consumptions: Array.isArray(service.consumptions)
         ? service.consumptions.flatMap((item) => {
             const consumption = asRecord(item);
@@ -217,6 +294,15 @@ export function migrateDemoState(value: unknown): DemoState | null {
       time: /^([01]\d|2[0-3]):[0-5]\d$/.test(text(appointment.time)) ? text(appointment.time) : "09:00",
       status,
       notes: text(appointment.notes),
+      locationType: ["centro", "studio", "domicilio"].includes(text(appointment.locationType))
+        ? (text(appointment.locationType) as DemoAppointmentLocation)
+        : "centro",
+      room: text(appointment.room),
+      operatorName: text(appointment.operatorName),
+      address: text(appointment.address),
+      travelBufferMinutes: Math.max(0, Math.min(180, Math.round(finiteNumber(appointment.travelBufferMinutes, 0)))),
+      packageId: text(appointment.packageId) || null,
+      packageSessionDeductedAt: text(appointment.packageSessionDeductedAt) || null,
       stockDeductedAt: text(appointment.stockDeductedAt) || (status === "Completato" ? "migrated-v2" : null),
       productCostSnapshot: typeof appointment.productCostSnapshot === "number" ? appointment.productCostSnapshot : null
     }];
@@ -244,11 +330,17 @@ export function migrateDemoState(value: unknown): DemoState | null {
         const id = text(product.id, `product-migrated-${index + 1}`);
         const fallback = defaultProducts.find((item) => item.id === id);
         const supplierId = text(product.supplierId) || fallback?.supplierId || null;
+        const replaceLegacyProduct = Boolean(fallback) && [
+          "Shampoo professionale 1L",
+          "Colore biondo cenere",
+          "Ossidante 20 volumi",
+          "Olio barba"
+        ].includes(text(product.name));
         return [{
           id,
-          name: text(product.name),
-          brand: text(product.brand, fallback?.brand ?? ""),
-          category: text(product.category, fallback?.category ?? "Generale"),
+          name: replaceLegacyProduct && fallback ? fallback.name : text(product.name),
+          brand: replaceLegacyProduct && fallback ? fallback.brand : text(product.brand, fallback?.brand ?? ""),
+          category: replaceLegacyProduct && fallback ? fallback.category : text(product.category, fallback?.category ?? "Generale"),
           quantity: Math.max(0, finiteNumber(product.quantity, 0)),
           threshold: Math.max(0, finiteNumber(product.threshold, fallback?.threshold ?? 1)),
           targetQuantity: Math.max(0, finiteNumber(product.targetQuantity, fallback?.targetQuantity ?? Math.max(2, finiteNumber(product.threshold, 1) * 2))),
@@ -282,16 +374,55 @@ export function migrateDemoState(value: unknown): DemoState | null {
         }];
       })
     : [];
-  const businessType = ["Centro estetico", "Parrucchiere", "Barber shop"].includes(text(business?.type))
-    ? (text(business?.type) as DemoBusiness["type"])
-    : defaults.business.type;
+  const packages = Array.isArray(parsed.packages)
+    ? parsed.packages.flatMap((item, index) => {
+        const treatmentPackage = asRecord(item);
+        if (
+          !treatmentPackage ||
+          !clientIds.has(text(treatmentPackage.clientId)) ||
+          !serviceIds.has(text(treatmentPackage.serviceId))
+        ) return [];
+        const totalSessions = Math.max(1, Math.round(finiteNumber(treatmentPackage.totalSessions, 1)));
+        return [{
+          id: text(treatmentPackage.id, `package-migrated-${index + 1}`),
+          clientId: text(treatmentPackage.clientId),
+          serviceId: text(treatmentPackage.serviceId),
+          name: text(treatmentPackage.name, "Pacchetto trattamenti"),
+          totalSessions,
+          usedSessions: Math.max(0, Math.min(totalSessions, Math.round(finiteNumber(treatmentPackage.usedSessions, 0)))),
+          price: Math.max(0, finiteNumber(treatmentPackage.price, 0)),
+          purchasedAt: /^\d{4}-\d{2}-\d{2}$/.test(text(treatmentPackage.purchasedAt)) ? text(treatmentPackage.purchasedAt) : isoDate(0),
+          expiresAt: /^\d{4}-\d{2}-\d{2}$/.test(text(treatmentPackage.expiresAt)) ? text(treatmentPackage.expiresAt) : null,
+          notes: text(treatmentPackage.notes)
+        }];
+      })
+    : defaults.packages.filter(
+        (treatmentPackage) => clientIds.has(treatmentPackage.clientId) && serviceIds.has(treatmentPackage.serviceId)
+      );
+  const packageIds = new Set(packages.map((treatmentPackage) => treatmentPackage.id));
+  const mode =
+    text(business?.mode) === "Estetista indipendente" ||
+    ["Parrucchiere", "Barber shop"].includes(text(business?.type))
+      ? "Estetista indipendente"
+      : "Centro estetico";
+  const workLocation = ["studio", "domicilio", "entrambi"].includes(text(business?.workLocation))
+    ? (text(business?.workLocation) as DemoWorkLocation)
+    : mode === "Centro estetico" ? "studio" : "entrambi";
+  const stringList = (value: unknown, fallback: string[]) =>
+    Array.isArray(value)
+      ? [...new Set(value.flatMap((item) => text(item).trim() ? [text(item).trim()] : []))]
+      : fallback;
   return {
-    version: 3,
+    version: 4,
     business: {
       name: text(business?.name, defaults.business.name) || defaults.business.name,
-      type: businessType,
+      mode,
+      workLocation,
       openingTime: /^([01]\d|2[0-3]):[0-5]\d$/.test(text(business?.openingTime)) ? text(business?.openingTime) : defaults.business.openingTime,
-      closingTime: /^([01]\d|2[0-3]):[0-5]\d$/.test(text(business?.closingTime)) ? text(business?.closingTime) : defaults.business.closingTime
+      closingTime: /^([01]\d|2[0-3]):[0-5]\d$/.test(text(business?.closingTime)) ? text(business?.closingTime) : defaults.business.closingTime,
+      defaultTravelBufferMinutes: Math.max(0, Math.min(180, Math.round(finiteNumber(business?.defaultTravelBufferMinutes, defaults.business.defaultTravelBufferMinutes)))),
+      rooms: stringList(business?.rooms, defaults.business.rooms),
+      operators: stringList(business?.operators, defaults.business.operators)
     },
     onboardingCompleted: parsed.onboardingCompleted === true,
     clients,
@@ -302,8 +433,56 @@ export function migrateDemoState(value: unknown): DemoState | null {
     products,
     suppliers,
     stockMovements,
-    appointments
+    packages,
+    appointments: appointments.map((appointment) => ({
+      ...appointment,
+      packageId: appointment.packageId && packageIds.has(appointment.packageId) ? appointment.packageId : null
+    }))
   };
+}
+
+export function suggestedRecallDays(serviceName: string): number | null {
+  const name = serviceName.toLocaleLowerCase("it-IT");
+  if (name.includes("semipermanente") || name.includes("manicure")) return 21;
+  if (name.includes("ceretta") || name.includes("epilazione")) return 28;
+  if (name.includes("laminazione") || name.includes("ciglia") || name.includes("sopracciglia")) return 42;
+  if (name.includes("pulizia viso")) return 42;
+  if (name.includes("pedicure")) return 35;
+  if (name.includes("trattamento viso")) return 35;
+  if (name.includes("massaggio")) return 30;
+  if (name.includes("corpo")) return 14;
+  return null;
+}
+
+export function addDaysIso(date: string, days: number) {
+  const value = new Date(`${date}T12:00:00`);
+  value.setDate(value.getDate() + days);
+  return isoDate(0, value);
+}
+
+export function packageRemainingSessions(treatmentPackage: DemoTreatmentPackage) {
+  return Math.max(0, treatmentPackage.totalSessions - treatmentPackage.usedSessions);
+}
+
+export type DemoPackageAlert = {
+  treatmentPackage: DemoTreatmentPackage;
+  kind: "in_scadenza" | "scaduto" | "esaurito";
+  remainingSessions: number;
+  daysToExpiry: number | null;
+};
+
+export function getDemoPackageAlerts(state: DemoState, today = isoDate(0), warningDays = 14): DemoPackageAlert[] {
+  const todayMs = Date.parse(`${today}T12:00:00`);
+  return state.packages.flatMap<DemoPackageAlert>((treatmentPackage) => {
+    const remainingSessions = packageRemainingSessions(treatmentPackage);
+    const daysToExpiry = treatmentPackage.expiresAt
+      ? Math.floor((Date.parse(`${treatmentPackage.expiresAt}T12:00:00`) - todayMs) / 86_400_000)
+      : null;
+    if (remainingSessions === 0) return [{ treatmentPackage, kind: "esaurito" as const, remainingSessions, daysToExpiry }];
+    if (daysToExpiry !== null && daysToExpiry < 0) return [{ treatmentPackage, kind: "scaduto" as const, remainingSessions, daysToExpiry }];
+    if (daysToExpiry !== null && daysToExpiry <= warningDays) return [{ treatmentPackage, kind: "in_scadenza" as const, remainingSessions, daysToExpiry }];
+    return [];
+  }).sort((a, b) => (a.daysToExpiry ?? 999) - (b.daysToExpiry ?? 999));
 }
 
 export function parseDemoState(value: string | null): DemoState | null {
@@ -319,7 +498,7 @@ export function searchDemoClients(clients: DemoClient[], query: string) {
   const normalized = query.trim().toLocaleLowerCase("it-IT");
   if (!normalized) return clients;
   return clients.filter((client) =>
-    [client.name, client.phone, client.notes].some((field) =>
+    [client.name, client.phone, client.notes, client.allergies, client.contraindications, client.preferences].some((field) =>
       field.toLocaleLowerCase("it-IT").includes(normalized)
     )
   );
@@ -327,18 +506,32 @@ export function searchDemoClients(clients: DemoClient[], query: string) {
 
 export function findDemoAppointmentConflict(
   state: DemoState,
-  candidate: Pick<DemoAppointment, "date" | "time" | "serviceId">,
+  candidate: Pick<DemoAppointment, "date" | "time" | "serviceId"> &
+    Partial<Pick<DemoAppointment, "room" | "operatorName" | "locationType" | "travelBufferMinutes">>,
   excludeAppointmentId?: string
 ) {
   const durationByService = new Map(state.services.map((service) => [service.id, service.durationMinutes]));
   const candidateDuration = durationByService.get(candidate.serviceId);
   if (!candidateDuration) return null;
+  const candidateTravel = candidate.locationType === "domicilio" ? candidate.travelBufferMinutes ?? 0 : 0;
+  const relevant = state.appointments.filter((appointment) => {
+    if (state.business.mode !== "Centro estetico") return true;
+    const sameRoom = Boolean(candidate.room && appointment.room && candidate.room === appointment.room);
+    const sameOperator = Boolean(
+      candidate.operatorName && appointment.operatorName && candidate.operatorName === appointment.operatorName
+    );
+    const unspecifiedResource = !candidate.room && !candidate.operatorName;
+    const existingUnspecified = !appointment.room && !appointment.operatorName;
+    return unspecifiedResource || existingUnspecified || sameRoom || sameOperator;
+  });
   return findAppointmentConflict(
-    state.appointments.map((appointment) => ({
+    relevant.map((appointment) => ({
       ...appointment,
-      durationMinutes: durationByService.get(appointment.serviceId) ?? 0
+      durationMinutes:
+        (durationByService.get(appointment.serviceId) ?? 0) +
+        (appointment.locationType === "domicilio" ? appointment.travelBufferMinutes : 0)
     })),
-    { date: candidate.date, time: candidate.time, durationMinutes: candidateDuration },
+    { date: candidate.date, time: candidate.time, durationMinutes: candidateDuration + candidateTravel },
     excludeAppointmentId
   );
 }
@@ -402,6 +595,11 @@ export function calculateDemoStats(state: DemoState, today = isoDate(0)) {
       const service = state.services.find((item) => item.id === appointment.serviceId);
       return sum + (service ? serviceMargin(service.price, service.consumptions, state.products.map(demoProductToInventory)).productCost : 0);
     }, 0) * 100) / 100,
+    activePackages: state.packages.filter((item) => packageRemainingSessions(item) > 0 && (!item.expiresAt || item.expiresAt >= today)).length,
+    packageSessionsRemaining: state.packages.reduce((sum, item) => sum + packageRemainingSessions(item), 0),
+    packageAlerts: getDemoPackageAlerts(state, today).length,
+    packagesExpiringSoon: getDemoPackageAlerts(state, today).filter((item) => item.kind === "in_scadenza").length,
+    packageValueSold: Math.round(state.packages.reduce((sum, item) => sum + item.price, 0) * 100) / 100,
     topService: topServiceEntry
       ? {
           service: state.services.find((service) => service.id === topServiceEntry[0]) ?? null,
@@ -424,11 +622,17 @@ export function getNextDemoAppointment(state: DemoState, today = isoDate(0), cur
   );
 }
 
-export type DemoRecall = { client: DemoClient; reason: string; priority: number };
+export type DemoRecall = {
+  client: DemoClient;
+  reason: string;
+  priority: number;
+  dueDate: string | null;
+  service: DemoService | null;
+};
 export function getDemoClientsToRecall(state: DemoState, today = isoDate(0), inactiveDays = 45): DemoRecall[] {
   const todayMs = Date.parse(`${today}T12:00:00`);
   return state.clients
-    .flatMap((client) => {
+    .flatMap<DemoRecall>((client) => {
       const appointments = state.appointments.filter((appointment) => appointment.clientId === client.id);
       const hasFuture = appointments.some(
         (appointment) =>
@@ -437,19 +641,43 @@ export function getDemoClientsToRecall(state: DemoState, today = isoDate(0), ina
       );
       if (hasFuture) return [];
       const noShow = appointments.some((appointment) => appointment.status === "Non presentato");
-      if (noShow) return [{ client, reason: "Non si è presentato: richiamalo per riprogrammare", priority: 3 }];
-      const completedDates = appointments
+      if (noShow) return [{ client, reason: "Non si è presentata: richiamala per riprogrammare", priority: 5, dueDate: today, service: null }];
+      if (client.nextRecallDate && client.nextRecallDate <= today) {
+        return [{ client, reason: `Richiamo programmato per il ${client.nextRecallDate}`, priority: 4, dueDate: client.nextRecallDate, service: null }];
+      }
+      const completed = appointments
         .filter((appointment) => appointment.status === "Completato")
-        .map((appointment) => appointment.date)
-        .sort();
-      const lastVisit = completedDates.at(-1);
-      if (!lastVisit) return [{ client, reason: "Nessuna visita completata registrata", priority: 1 }];
-      const days = Math.floor((todayMs - Date.parse(`${lastVisit}T12:00:00`)) / 86_400_000);
+        .sort((a, b) => b.date.localeCompare(a.date));
+      const last = completed[0];
+      if (!last) return [{ client, reason: "Nessun trattamento completato registrato", priority: 1, dueDate: null, service: null }];
+      const service = state.services.find((item) => item.id === last.serviceId) ?? null;
+      const recallDays = service?.recallAfterDays ?? (service ? suggestedRecallDays(service.name) : null);
+      if (recallDays) {
+        const dueDate = addDaysIso(last.date, recallDays);
+        if (dueDate <= today) {
+          return [{
+            client,
+            reason: `${service?.name ?? "Trattamento"}: richiamo suggerito dopo ${recallDays} giorni`,
+            priority: 3,
+            dueDate,
+            service
+          }];
+        }
+      }
+      const days = Math.floor((todayMs - Date.parse(`${last.date}T12:00:00`)) / 86_400_000);
       return days >= inactiveDays
-        ? [{ client, reason: `Ultima visita ${days} giorni fa`, priority: 2 }]
+        ? [{ client, reason: `Ultimo trattamento ${days} giorni fa`, priority: 2, dueDate: null, service }]
         : [];
     })
-    .sort((a, b) => b.priority - a.priority || a.client.name.localeCompare(b.client.name, "it-IT"));
+    .sort((a, b) => b.priority - a.priority || (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") || a.client.name.localeCompare(b.client.name, "it-IT"));
+}
+
+export function whatsappRecallUrl(recall: DemoRecall, businessName: string) {
+  const phone = normalizeItalianPhone(recall.client.phone);
+  if (phone.length < 10) return null;
+  const serviceText = recall.service ? ` per ${recall.service.name.toLocaleLowerCase("it-IT")}` : "";
+  const message = `Ciao ${recall.client.name.split(" ")[0]}, sono ${businessName}. È il momento giusto per programmare il prossimo appuntamento${serviceText}. Vuoi che ti proponga qualche disponibilità?`;
+  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 }
 
 export function adjustDemoStock(state: DemoState, productId: string, delta: number): DemoState | null {
@@ -495,12 +723,29 @@ export function applyDemoStockMovement(
 export function completeDemoAppointment(state: DemoState, appointmentId: string, now = new Date()): DemoState {
   const appointment = state.appointments.find((item) => item.id === appointmentId);
   if (!appointment) throw new Error("Appuntamento non trovato.");
-  if (appointment.status === "Completato" && appointment.stockDeductedAt) return state;
+  if (
+    appointment.status === "Completato" &&
+    appointment.stockDeductedAt &&
+    (!appointment.packageId || appointment.packageSessionDeductedAt)
+  ) return state;
   if (appointment.status === "Annullato" || appointment.status === "Non presentato") {
     throw new Error("Non puoi completare un appuntamento annullato o non presentato.");
   }
   const service = state.services.find((item) => item.id === appointment.serviceId);
   if (!service) throw new Error("Servizio non trovato.");
+  const treatmentPackage = appointment.packageId
+    ? state.packages.find((item) => item.id === appointment.packageId)
+    : undefined;
+  if (appointment.packageId && !treatmentPackage) throw new Error("Pacchetto collegato non trovato.");
+  if (treatmentPackage && !appointment.packageSessionDeductedAt) {
+    if (treatmentPackage.clientId !== appointment.clientId || treatmentPackage.serviceId !== appointment.serviceId) {
+      throw new Error("Il pacchetto non corrisponde a cliente e servizio dell’appuntamento.");
+    }
+    if (packageRemainingSessions(treatmentPackage) <= 0) throw new Error("Pacchetto esaurito: nessuna seduta residua.");
+    if (treatmentPackage.expiresAt && treatmentPackage.expiresAt < appointment.date) {
+      throw new Error("Pacchetto scaduto prima della data dell’appuntamento.");
+    }
+  }
   const plan = planServiceConsumption(service.consumptions, state.products.map(demoProductToInventory));
   if (!plan.ok) {
     const details = plan.shortages.map((item) => `${item.product.name}: servono ${item.required}, disponibili ${item.available}`).join("; ");
@@ -520,9 +765,22 @@ export function completeDemoAppointment(state: DemoState, appointmentId: string,
   }
   return {
     ...next,
+    packages: treatmentPackage && !appointment.packageSessionDeductedAt
+      ? next.packages.map((item) =>
+          item.id === treatmentPackage.id ? { ...item, usedSessions: item.usedSessions + 1 } : item
+        )
+      : next.packages,
     appointments: next.appointments.map((item) =>
       item.id === appointmentId
-        ? { ...item, status: "Completato", stockDeductedAt: now.toISOString(), productCostSnapshot: plan.totalCost }
+        ? {
+            ...item,
+            status: "Completato",
+            packageSessionDeductedAt: treatmentPackage
+              ? item.packageSessionDeductedAt ?? now.toISOString()
+              : item.packageSessionDeductedAt,
+            stockDeductedAt: now.toISOString(),
+            productCostSnapshot: plan.totalCost
+          }
         : item
     )
   };
@@ -571,7 +829,10 @@ export function whatsappReminderUrl(
     day: "numeric",
     month: "long"
   }).format(new Date(`${appointment.date}T12:00:00`));
-  const message = `Ciao ${client.name.split(" ")[0]}, ti ricordiamo l'appuntamento da ${businessName} ${date} alle ${appointment.time} per ${service.name}. Se devi spostarlo, rispondi a questo messaggio. Grazie!`;
+  const place = appointment.locationType === "domicilio"
+    ? `a domicilio${appointment.address ? ` (${appointment.address})` : ""}`
+    : `da ${businessName}`;
+  const message = `Ciao ${client.name.split(" ")[0]}, ti ricordiamo l'appuntamento ${place} ${date} alle ${appointment.time} per ${service.name}. Se devi spostarlo, rispondi a questo messaggio. Grazie!`;
   return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 }
 

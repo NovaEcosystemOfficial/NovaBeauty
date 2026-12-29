@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "NovaBeauty",
     short_name: "NovaBeauty",
-    description: "Gestionale PWA mobile-first per estetiste.",
+    description: "Gestionale PWA per estetiste e centri estetici: agenda, clienti, trattamenti, pacchetti e magazzino.",
     id: "/",
     start_url: "/",
     scope: "/",

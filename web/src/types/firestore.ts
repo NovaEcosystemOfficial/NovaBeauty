@@ -1,6 +1,8 @@
 import type { Timestamp } from "firebase/firestore";
 
 export type BusinessType = "estetica";
+export type AestheticBusinessMode = "centro_estetico" | "estetista_indipendente";
+export type AestheticWorkLocation = "studio" | "domicilio" | "entrambi";
 
 export type UserDocument = {
   email: string;
@@ -33,6 +35,13 @@ export type ProfileDocument = {
   openingHours: string;
   description: string;
   businessType: BusinessType;
+  aestheticMode?: AestheticBusinessMode | null;
+  workLocation?: AestheticWorkLocation | null;
+  openingTime?: string | null;
+  closingTime?: string | null;
+  defaultTravelBufferMinutes?: number | null;
+  rooms?: string[];
+  operators?: string[];
   imageUrl: string | null;
   onboardingCompleted: boolean;
   createdAt: Timestamp;
@@ -48,6 +57,11 @@ export type ClientDocument = {
   email: string;
   birthDate: string | null;
   notes: string | null;
+  allergies?: string | null;
+  contraindications?: string | null;
+  healthNotes?: string | null;
+  preferences?: string | null;
+  nextRecallDate?: string | null;
   photoUrl: string | null;
   lastVisit: Timestamp | null;
   appointmentsCount: number;
@@ -105,6 +119,7 @@ export type ServiceDocument = {
   durationMinutes: number | null;
   description: string | null;
   active: boolean;
+  recallAfterDays?: number | null;
   consumptions?: ServiceConsumptionDocument[];
   source: "manual" | "template";
   templateId: string | null;
@@ -210,9 +225,34 @@ export type AppointmentDocument = {
   notes: string | null;
   status: "Prenotato" | "Confermato" | "Completato" | "Annullato";
   reminderMinutes: number;
+  locationType?: "centro" | "studio" | "domicilio" | null;
+  room?: string | null;
+  operatorName?: string | null;
+  address?: string | null;
+  travelBufferMinutes?: number | null;
+  packageId?: string | null;
+  packageSessionDeductedAt?: Timestamp | null;
   stockDeductedAt?: Timestamp | null;
   productCostSnapshot?: number | null;
   notificationIdentifier: string | null;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+};
+
+export type TreatmentPackageDocument = {
+  ownerId: string;
+  syncId: string;
+  clientId: string;
+  clientNameSnapshot?: string | null;
+  serviceId: string;
+  serviceNameSnapshot?: string | null;
+  name: string;
+  totalSessions: number;
+  usedSessions: number;
+  price: number;
+  purchasedAt: Timestamp;
+  expiresAt?: Timestamp | null;
+  notes?: string | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 };

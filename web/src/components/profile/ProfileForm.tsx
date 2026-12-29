@@ -18,6 +18,13 @@ import { createProfileCompletedNotification } from "@/lib/notifications/notifica
 import type { ProfileDocument } from "@/types/firestore";
 
 type ProfileFormState = {
+  aestheticMode: "centro_estetico" | "estetista_indipendente";
+  workLocation: "studio" | "domicilio" | "entrambi";
+  openingTime: string;
+  closingTime: string;
+  defaultTravelBufferMinutes: string;
+  rooms: string;
+  operators: string;
   businessName: string;
   ownerName: string;
   phone: string;
@@ -27,6 +34,13 @@ type ProfileFormState = {
 };
 
 const initialForm: ProfileFormState = {
+  aestheticMode: "centro_estetico",
+  workLocation: "studio",
+  openingTime: "09:00",
+  closingTime: "19:00",
+  defaultTravelBufferMinutes: "20",
+  rooms: "Cabina 1",
+  operators: "",
   businessName: "",
   ownerName: "",
   phone: "",
@@ -65,6 +79,13 @@ export function ProfileForm() {
         }
 
         setForm({
+          aestheticMode: data?.aestheticMode ?? "centro_estetico",
+          workLocation: data?.workLocation ?? "studio",
+          openingTime: data?.openingTime ?? "09:00",
+          closingTime: data?.closingTime ?? "19:00",
+          defaultTravelBufferMinutes: String(data?.defaultTravelBufferMinutes ?? 20),
+          rooms: data?.rooms?.join(", ") ?? "Cabina 1",
+          operators: data?.operators?.join(", ") ?? "",
           businessName: data?.businessName ?? "",
           ownerName: data?.ownerName ?? data?.displayName ?? user.displayName ?? "",
           phone: data?.phone ?? "",
@@ -122,6 +143,13 @@ export function ProfileForm() {
           email: form.email.trim(),
           description: form.description.trim(),
           businessType: "estetica",
+          aestheticMode: form.aestheticMode,
+          workLocation: form.aestheticMode === "centro_estetico" ? "studio" : form.workLocation,
+          openingTime: form.openingTime,
+          closingTime: form.closingTime,
+          defaultTravelBufferMinutes: Math.max(0, Math.min(180, Number(form.defaultTravelBufferMinutes) || 0)),
+          rooms: form.rooms.split(",").map((item) => item.trim()).filter(Boolean),
+          operators: form.operators.split(",").map((item) => item.trim()).filter(Boolean),
           updatedAt: serverTimestamp()
         },
         { merge: true }
@@ -161,6 +189,33 @@ export function ProfileForm() {
 
         <form className="space-y-4" onSubmit={handleSubmit}>
           <div className="grid gap-4 md:grid-cols-2">
+            <label className="block space-y-2 text-[15px] font-medium">
+              <span>Modalità attività</span>
+              <select className="h-11 w-full rounded-beauty border border-beauty-border bg-beauty-card px-3 text-beauty-text outline-none" value={form.aestheticMode} onChange={(event) => updateField("aestheticMode", event.target.value)} disabled={isSubmitting}>
+                <option value="centro_estetico">Centro estetico</option>
+                <option value="estetista_indipendente">Estetista indipendente</option>
+              </select>
+            </label>
+            {form.aestheticMode === "estetista_indipendente" ? (
+              <label className="block space-y-2 text-[15px] font-medium">
+                <span>Dove lavori</span>
+                <select className="h-11 w-full rounded-beauty border border-beauty-border bg-beauty-card px-3 text-beauty-text outline-none" value={form.workLocation} onChange={(event) => updateField("workLocation", event.target.value)} disabled={isSubmitting}>
+                  <option value="studio">Ricevo a casa / studio</option>
+                  <option value="domicilio">Vado a domicilio</option>
+                  <option value="entrambi">Entrambe</option>
+                </select>
+              </label>
+            ) : null}
+            <FormField label="Inizio giornata" name="openingTime" type="time" value={form.openingTime} onChange={(event) => updateField("openingTime", event.target.value)} disabled={isSubmitting} />
+            <FormField label="Fine giornata" name="closingTime" type="time" value={form.closingTime} onChange={(event) => updateField("closingTime", event.target.value)} disabled={isSubmitting} />
+            {form.aestheticMode === "centro_estetico" ? (
+              <>
+                <FormField label="Cabine (separate da virgola)" name="rooms" value={form.rooms} onChange={(event) => updateField("rooms", event.target.value)} placeholder="Cabina 1, Cabina 2" disabled={isSubmitting} />
+                <FormField label="Operatrici (separate da virgola)" name="operators" value={form.operators} onChange={(event) => updateField("operators", event.target.value)} placeholder="Giulia, Martina" disabled={isSubmitting} />
+              </>
+            ) : (
+              <FormField label="Tempo spostamento predefinito (minuti)" name="defaultTravelBufferMinutes" type="number" min={0} max={180} step={5} value={form.defaultTravelBufferMinutes} onChange={(event) => updateField("defaultTravelBufferMinutes", event.target.value)} disabled={isSubmitting} />
+            )}
             <FormField
               label="Nome attivita'"
               name="businessName"
