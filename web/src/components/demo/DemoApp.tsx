@@ -625,7 +625,7 @@ export function DemoApp() {
       setAppointmentLocation("centro");
       announce("Modalità titolare centro attiva nella demo. Desktop, inviti e sync reali sono ancora da collegare.");
     } else {
-      announce("Vista dipendente Francesca attiva: solo i suoi appuntamenti di oggi.");
+      announce("Vista dipendente attiva: solo i suoi appuntamenti di oggi.");
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }

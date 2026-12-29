@@ -37,7 +37,7 @@ export function DemoRoleWizard({
   const [inviteCopied, setInviteCopied] = useState(false);
 
   async function copyInvite() {
-    const text = "Invito demo NovaBeauty per Francesca · codice DEMO-FRANCESCA-16 · link demo non attivo";
+    const text = "Invito demo NovaBeauty per una dipendente · codice DEMO-DIPENDENTE · link demo non attivo";
     try {
       await navigator.clipboard.writeText(text);
       setInviteCopied(true);
@@ -93,11 +93,11 @@ export function DemoRoleWizard({
           <p className="text-sm font-semibold text-beauty-primary">PWA companion</p>
           <h3 className="mt-2 text-xl font-bold">Dipendente / operatrice</h3>
           <p className="mt-2 flex-1 text-beauty-muted">
-            Entra come Francesca e vedi solo i tuoi trattamenti di oggi, la cabina e le note utili. Niente incassi o
+            Entra come dipendente e vedi solo i tuoi trattamenti di oggi, la cabina e le note utili. Niente incassi o
             statistiche del centro.
           </p>
           <button type="button" className={`${primaryButton} mt-5`} onClick={() => onChoose("employee")}>
-            Entra come Francesca
+            Entra come dipendente
           </button>
         </article>
       </div>
@@ -122,7 +122,7 @@ export function DemoRoleWizard({
           <article className="rounded-beauty bg-beauty-card p-5" aria-labelledby="invite-demo-title">
             <h3 id="invite-demo-title" className="text-xl font-bold">Invita una dipendente</h3>
             <p className="mt-2 text-beauty-muted">
-              Nel prodotto reale la titolare inviterà Francesca con account personale e permessi limitati. Qui il codice
+              Nel prodotto reale la titolare inviterà ogni dipendente con account personale e permessi limitati. Qui il codice
               è solo un esempio locale e non invia nulla.
             </p>
             <div className="mt-4 rounded-beauty border border-dashed border-beauty-border bg-beauty-surface px-4 py-3">
@@ -141,7 +141,7 @@ export function DemoRoleWizard({
           </article>
 
           <p className="rounded-beauty bg-beauty-mint/10 px-4 py-3 text-sm font-medium lg:col-span-2">
-            Flusso previsto: la reception crea l’appuntamento sul desktop; Francesca lo vede nella sua PWA e riceve
+            Flusso previsto: la reception crea l’appuntamento sul desktop; la dipendente lo vede nella sua PWA e riceve
             una notifica 5 minuti prima. In questo prototipo dati e notifica sono simulati localmente.
           </p>
         </div>
@@ -341,7 +341,7 @@ export function DemoEmployeeView({
         </p>
         {usingFallback ? (
           <p className="mt-3 rounded-beauty bg-beauty-card px-4 py-3 text-sm font-medium" role="note">
-            Nei tuoi dati demo salvati non c’era una giornata Francesca completa: sto usando dati dimostrativi dedicati,
+            Nei tuoi dati demo salvati non c’era una giornata dipendente completa: sto usando dati dimostrativi dedicati,
             senza modificare la tua agenda esistente.
           </p>
         ) : null}
