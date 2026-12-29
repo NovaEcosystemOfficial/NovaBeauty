@@ -9,6 +9,7 @@ import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { useAuth } from "@/contexts/AuthContext";
 import { getReadableAuthError } from "@/lib/firebase/errors";
 import { routes } from "@/lib/constants/routes";
+import { isDemoModeEnabled } from "@/lib/demo/demo-data";
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -67,6 +68,14 @@ export default function LoginPage() {
           {isSubmitting ? "Accesso in corso..." : "Accedi"}
         </PrimaryButton>
       </form>
+      {isDemoModeEnabled() ? (
+        <Link
+          className="flex h-12 w-full items-center justify-center rounded-[15px] border border-beauty-primary bg-beauty-surface px-5 text-[15px] font-semibold text-beauty-primary"
+          href={routes.demo}
+        >
+          Entra in demo
+        </Link>
+      ) : null}
       <div className="space-y-2 text-center text-[13px] text-beauty-muted">
         <Link className="font-semibold text-beauty-primary" href={routes.resetPassword}>
           Password dimenticata?
