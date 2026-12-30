@@ -27,6 +27,7 @@ export const routes = {
   studioPacchettiForClient: (clientId: string) => `/studio/pacchetti?clientId=${clientId}`,
   studioSettings: "/studio/settings",
   studioOperatori: "/studio/operatori",
+  dipendente: "/dipendente",
   studioAbbonamento: "/studio/abbonamento",
   notifications: "/notifications",
   profile: "/profile"

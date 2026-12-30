@@ -7,8 +7,10 @@ import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { FormField } from "@/components/ui/FormField";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { SecondaryButton } from "@/components/ui/SecondaryButton";
+import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase/client";
 import { profilePath } from "@/lib/firebase/paths";
+import { acceptTeamInvite, fetchTeamMe } from "@/lib/team/team-client";
 import { cn } from "@/lib/utils/cn";
 import type { ProfileDocument } from "@/types/firestore";
 
@@ -34,6 +36,35 @@ export function OnboardingWizard({
   const [closingTime, setClosingTime] = useState(profile?.closingTime ?? "19:00");
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
+  const { user } = useAuth();
+
+  async function joinAsEmployee() {
+    if (!user) return;
+    setIsSaving(true);
+    setError("");
+    try {
+      const team = await fetchTeamMe(user);
+      const invite = team.pendingInvites[0];
+      if (!invite) {
+        setError(
+          "Nessun invito trovato per la tua email. Chiedi alla titolare di invitarti da Studio → Dipendenti con questa stessa email, poi riprova."
+        );
+        return;
+      }
+      await acceptTeamInvite(user, invite.ownerUid, invite.operatorId);
+      await setDoc(
+        doc(db, profilePath(userId)),
+        { onboardingSkippedAt: serverTimestamp(), updatedAt: serverTimestamp() },
+        { merge: true }
+      );
+      onDone();
+      window.location.reload();
+    } catch (joinError) {
+      setError(joinError instanceof Error ? joinError.message : "Collegamento al centro non riuscito.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
 
   async function skip() {
     setIsSaving(true);
@@ -125,11 +156,11 @@ export function OnboardingWizard({
             <span className="mt-3 block text-[18px] font-black text-beauty-text">Ho un centro</span>
             <span className="mt-1 block text-[14px] leading-5 text-beauty-muted">Cabine e operatrici in agenda, gestite da te.</span>
           </button>
-          <div className="min-h-32 rounded-[24px] border border-dashed border-beauty-border bg-beauty-card/40 p-4 opacity-75" aria-disabled="true">
-            <UsersRound className="size-7 text-beauty-muted" aria-hidden="true" />
+          <button type="button" onClick={() => void joinAsEmployee()} disabled={isSaving} className="min-h-32 rounded-[24px] border border-beauty-border/70 bg-beauty-card/70 p-4 text-left transition active:scale-[0.99] disabled:opacity-60">
+            <UsersRound className="size-7 text-beauty-primary" aria-hidden="true" />
             <span className="mt-3 block text-[18px] font-black text-beauty-text">Lavoro in un centro</span>
-            <span className="mt-1 block text-[14px] leading-5 text-beauty-muted">Account dipendenti in arrivo: oggi la v1 è per titolare e indipendente.</span>
-          </div>
+            <span className="mt-1 block text-[14px] leading-5 text-beauty-muted">La titolare ti ha invitata con questa email? Tocca qui per collegarti e vedere solo i tuoi appuntamenti.</span>
+          </button>
           <div className="flex flex-wrap gap-2 sm:col-span-3">
             <PrimaryButton type="button" onClick={() => setStep(2)} disabled={isSaving}>Continua</PrimaryButton>
             <SecondaryButton type="button" onClick={() => void skip()} disabled={isSaving}>Salta per ora</SecondaryButton>

@@ -43,6 +43,7 @@ type AppointmentItem = AppointmentDocument & { id: string };
 type ClientItem = ClientDocument & { id: string };
 type ServiceItem = ServiceDocument & { id: string };
 type PackageItem = TreatmentPackageDocument & { id: string };
+type OperatorItem = { id: string; displayName: string; email: string; role: string; status: string };
 type AppointmentStatus = AppointmentDocument["status"];
 
 type AppointmentFormState = {
@@ -58,6 +59,7 @@ type AppointmentFormState = {
   reminderMinutes: string;
   locationType: "centro" | "studio" | "domicilio";
   room: string;
+  operatorId: string;
   operatorName: string;
   address: string;
   travelBufferMinutes: string;
@@ -77,6 +79,7 @@ const emptyForm: AppointmentFormState = {
   reminderMinutes: "1440",
   locationType: "centro",
   room: "",
+  operatorId: "",
   operatorName: "",
   address: "",
   travelBufferMinutes: "20",
@@ -115,6 +118,7 @@ function appointmentToForm(appointment: AppointmentItem): AppointmentFormState {
     reminderMinutes: String(appointment.reminderMinutes ?? 0),
     locationType: appointment.locationType ?? "centro",
     room: appointment.room ?? "",
+    operatorId: appointment.operatorId ?? "",
     operatorName: appointment.operatorName ?? "",
     address: appointment.address ?? "",
     travelBufferMinutes: String(appointment.travelBufferMinutes ?? 20),
@@ -129,6 +133,7 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
   const [clients, setClients] = useState<ClientItem[]>([]);
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [packages, setPackages] = useState<PackageItem[]>([]);
+  const [operators, setOperators] = useState<OperatorItem[]>([]);
   const [form, setForm] = useState<AppointmentFormState>(emptyForm);
   const [editingAppointmentId, setEditingAppointmentId] = useState<string | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -179,6 +184,9 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
       }),
       onSnapshot(query(collection(db, paths.packages), orderBy("createdAt", "desc"), limit(300)), (snapshot) => {
         setPackages(snapshot.docs.map((item) => ({ id: item.id, ...(item.data() as TreatmentPackageDocument) })));
+      }),
+      onSnapshot(collection(db, `novabeautyUsers/${user.uid}/operators`), (snapshot) => {
+        setOperators(snapshot.docs.map((item) => ({ id: item.id, ...(item.data() as Omit<OperatorItem, "id">) })));
       })
     ];
 
@@ -216,8 +224,11 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
     const relevant = appointments.filter((appointment) => {
       if (form.locationType !== "centro") return true;
       const sameRoom = Boolean(form.room.trim() && appointment.room && form.room.trim() === appointment.room);
-      const sameOperator = Boolean(form.operatorName.trim() && appointment.operatorName && form.operatorName.trim() === appointment.operatorName);
-      return (!form.room.trim() && !form.operatorName.trim()) || (!appointment.room && !appointment.operatorName) || sameRoom || sameOperator;
+      const sameOperator = Boolean(
+        (form.operatorId && appointment.operatorId && form.operatorId === appointment.operatorId) ||
+          (form.operatorName.trim() && appointment.operatorName && form.operatorName.trim() === appointment.operatorName)
+      );
+      return (!form.room.trim() && !form.operatorId && !form.operatorName.trim()) || (!appointment.room && !appointment.operatorId && !appointment.operatorName) || sameRoom || sameOperator;
     });
     return Boolean(
       findAppointmentConflict(
@@ -311,7 +322,13 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
       reminderMinutes: Number(form.reminderMinutes || 0),
       locationType: form.locationType,
       room: form.locationType === "centro" ? form.room.trim() || null : null,
-      operatorName: form.locationType === "centro" ? form.operatorName.trim() || null : null,
+      operatorId: form.locationType === "centro" ? form.operatorId || null : null,
+      operatorName:
+        form.locationType === "centro"
+          ? operators.find((operator) => operator.id === form.operatorId)?.displayName ||
+            form.operatorName.trim() ||
+            null
+          : null,
       address: form.locationType === "domicilio" ? form.address.trim() || null : null,
       travelBufferMinutes: form.locationType === "domicilio" ? Math.max(0, Math.min(180, Number(form.travelBufferMinutes || 0))) : 0,
       packageId: form.packageId.trim() || null,
@@ -528,7 +545,20 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
               {form.locationType === "centro" ? (
                 <>
                   <FormField label="Cabina" name="room" value={form.room} onChange={(event) => updateField("room", event.target.value)} placeholder="Cabina 1" />
-                  <FormField label="Operatrice" name="operatorName" value={form.operatorName} onChange={(event) => updateField("operatorName", event.target.value)} placeholder="Nome operatrice" />
+                  <label className="block space-y-2 text-[15px] font-medium">
+                    <span>Operatrice</span>
+                    <select className="h-12 w-full rounded-beauty border border-beauty-border bg-beauty-card px-3 text-beauty-text outline-none" value={form.operatorId} onChange={(event) => updateField("operatorId", event.target.value)}>
+                      <option value="">Titolare / da assegnare</option>
+                      {operators.filter((operator) => operator.status !== "disabled" || operator.id === form.operatorId).map((operator) => (
+                        <option key={operator.id} value={operator.id}>
+                          {operator.displayName || operator.email}{operator.status === "invited" ? " (invitata)" : operator.status === "disabled" ? " (disattivata)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="block text-[12px] font-normal text-beauty-muted">
+                      {operators.length === 0 ? "Nessuna dipendente ancora: invitala in Studio → Dipendenti." : "La dipendente vedrà questo appuntamento nella sua vista."}
+                    </span>
+                  </label>
                 </>
               ) : null}
               {form.locationType === "domicilio" ? (
@@ -603,6 +633,15 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
                       {appointment.packageSessionDeductedAt
                         ? ` · seduta scalata${appointment.packageRemainingAfter != null ? `, ${appointment.packageRemainingAfter} residue` : ""}`
                         : " · seduta da scalare al completamento"}
+                    </p>
+                  ) : null}
+                  {appointment.startedAt && appointment.status !== "Completato" ? (
+                    <p className="mt-2 inline-flex rounded-full bg-beauty-mint/15 px-3 py-1 text-[12px] font-bold text-beauty-mint">Trattamento iniziato dalla dipendente</p>
+                  ) : null}
+                  {appointment.issueNote ? (
+                    <p className="mt-2 rounded-[14px] border border-beauty-danger/30 bg-beauty-danger/10 px-3 py-2 text-[13px] font-semibold text-beauty-danger">
+                      Segnalazione{appointment.operatorName ? ` di ${appointment.operatorName}` : ""}: {appointment.issueNote}
+                      {appointment.issueDelayMinutes ? ` · ritardo ${appointment.issueDelayMinutes} min` : ""}
                     </p>
                   ) : null}
                 </div>

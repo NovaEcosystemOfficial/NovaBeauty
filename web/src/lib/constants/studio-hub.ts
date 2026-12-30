@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { BarChart3, Bell, Boxes, Download, Settings2, Store, TicketPercent } from "lucide-react";
+import { BarChart3, Bell, Boxes, Download, Settings2, Store, TicketPercent, UsersRound } from "lucide-react";
 import { routes } from "@/lib/constants/routes";
 
 export type StudioHubSectionTone = "primary" | "gold" | "mint" | "lavender";
@@ -47,6 +47,14 @@ export const studioHubActiveSections: StudioHubSection[] = [
     tone: "primary"
   },
   {
+    id: "dipendenti",
+    title: "Dipendenti",
+    description: "Invita il team: ognuna vede solo i suoi appuntamenti.",
+    href: routes.studioOperatori,
+    icon: UsersRound,
+    tone: "primary"
+  },
+  {
     id: "statistiche",
     title: "Statistiche",
     description: "Incassi, appuntamenti e andamento mensile.",
@@ -80,12 +88,6 @@ export type StudioHubFutureSection = {
 };
 
 export const studioHubFutureSections: StudioHubFutureSection[] = [
-  {
-    id: "operatori",
-    title: "Operatori e dipendenti",
-    description: "Account propri per il team: in arrivo dopo la v1.",
-    enabled: false
-  },
   {
     id: "abbonamento",
     title: "Abbonamento",

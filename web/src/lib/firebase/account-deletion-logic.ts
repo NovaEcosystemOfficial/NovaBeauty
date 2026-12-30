@@ -17,6 +17,7 @@ export const ACCOUNT_SUBCOLLECTIONS = [
   "notifications",
   "messagingTokens",
   "operators",
+  "teamMemberships",
   "subscription",
   "reminderDeliveries"
 ] as const;

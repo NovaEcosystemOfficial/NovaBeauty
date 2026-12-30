@@ -1,4 +1,5 @@
 import { cert, getApps, initializeApp, type App } from "firebase-admin/app";
+import { getAuth, type Auth } from "firebase-admin/auth";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
 import { getMessaging, type Messaging } from "firebase-admin/messaging";
 
@@ -30,6 +31,10 @@ export function getFirebaseAdminApp(): App {
       privateKey: requiredEnv("FIREBASE_ADMIN_PRIVATE_KEY").replaceAll("\\n", "\n")
     })
   });
+}
+
+export function getAdminAuth(): Auth {
+  return getAuth(getFirebaseAdminApp());
 }
 
 export function getAdminFirestore(): Firestore {

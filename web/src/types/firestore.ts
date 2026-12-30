@@ -228,7 +228,15 @@ export type AppointmentDocument = {
   reminderMinutes: number;
   locationType?: "centro" | "studio" | "domicilio" | null;
   room?: string | null;
+  operatorId?: string | null;
   operatorName?: string | null;
+  startedAt?: Timestamp | null;
+  startedByOperatorId?: string | null;
+  completedByOperatorId?: string | null;
+  issueNote?: string | null;
+  issueDelayMinutes?: number | null;
+  issueReportedAt?: Timestamp | null;
+  issueReportedByOperatorId?: string | null;
   address?: string | null;
   travelBufferMinutes?: number | null;
   packageId?: string | null;

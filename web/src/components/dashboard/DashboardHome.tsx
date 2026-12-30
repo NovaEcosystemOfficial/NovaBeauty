@@ -14,6 +14,8 @@ import {
 } from "firebase/firestore";
 import { useEffect, useMemo, useState } from "react";
 import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
+import { EmployeeView } from "@/components/team/EmployeeView";
+import { PendingInvitesBanner, useTeamMe } from "@/components/team/TeamAccess";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { routes } from "@/lib/constants/routes";
@@ -130,6 +132,8 @@ export function DashboardHome() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
+  const { team, reloadTeam } = useTeamMe();
+  const [context, setContext] = useState<"own" | "employee" | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -278,6 +282,29 @@ export function DashboardHome() {
   const setupPending =
     !state.profile?.businessName || state.clients.length === 0 || state.servicesCount === 0;
 
+  const membership = team?.memberships[0] ?? null;
+  const hasOwnBusiness = Boolean(state.profile?.onboardingCompleted && state.profile?.businessName);
+  const showEmployee =
+    Boolean(membership) && (context === "employee" || (context === null && !hasOwnBusiness && !loading));
+
+  if (showEmployee && membership) {
+    return (
+      <div className="mx-auto w-full min-w-0 max-w-[430px] space-y-5 pb-4 animate-fade-up lg:max-w-3xl">
+        <PendingInvitesBanner invites={team?.pendingInvites ?? []} onAccepted={() => void reloadTeam()} />
+        {hasOwnBusiness ? (
+          <button
+            type="button"
+            onClick={() => setContext("own")}
+            className="min-h-12 rounded-full border border-beauty-border bg-beauty-elevated px-5 text-[15px] font-bold text-beauty-text"
+          >
+            ← Torna alla mia attività
+          </button>
+        ) : null}
+        <EmployeeView membership={membership} />
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto w-full min-w-0 max-w-[430px] space-y-5 pb-4 animate-fade-up lg:max-w-6xl">
       <header className="flex items-start justify-between gap-4">
@@ -315,7 +342,27 @@ export function DashboardHome() {
         </div>
       ) : null}
 
-      {!loading && user && state.profile && !state.profile.onboardingCompleted && !state.profile.onboardingSkippedAt && !onboardingDismissed ? (
+      <PendingInvitesBanner invites={team?.pendingInvites ?? []} onAccepted={() => void reloadTeam()} />
+
+      {membership && hasOwnBusiness ? (
+        <button
+          type="button"
+          onClick={() => setContext("employee")}
+          className="flex min-h-14 w-full items-center justify-between gap-3 rounded-[24px] border border-beauty-primary/40 bg-beauty-primary/10 px-5 text-left shadow-beauty-soft"
+        >
+          <span>
+            <span className="block text-[16px] font-black text-beauty-text">
+              Vista dipendente · {membership.businessName || "Centro"}
+            </span>
+            <span className="block text-[13px] text-beauty-muted">
+              I tuoi appuntamenti come operatrice, separati dalla tua attività.
+            </span>
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-beauty-primary" aria-hidden="true" />
+        </button>
+      ) : null}
+
+      {!loading && user && state.profile && !state.profile.onboardingCompleted && !state.profile.onboardingSkippedAt && !onboardingDismissed && !membership ? (
         <OnboardingWizard
           userId={user.uid}
           profile={state.profile}
