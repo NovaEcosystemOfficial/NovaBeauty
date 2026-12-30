@@ -1,21 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {
-  Bell,
-  CalendarPlus,
-  ChevronRight,
-  CheckCircle2,
-  Clock3,
-  Euro,
-  FileUp,
-  Gem,
-  Scissors,
-  Sparkles,
-  Store,
-  UserRound,
-  Users
-} from "lucide-react";
+import { Bell, ChevronRight } from "lucide-react";
 import {
   Timestamp,
   collection,
@@ -27,38 +13,40 @@ import {
   where
 } from "firebase/firestore";
 import { useEffect, useMemo, useState } from "react";
-import { Card } from "@/components/ui/Card";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { IconBadge } from "@/components/ui/IconBadge";
-import { SectionHeader } from "@/components/ui/SectionHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useAuth } from "@/contexts/AuthContext";
+import { routes } from "@/lib/constants/routes";
 import { db } from "@/lib/firebase/client";
 import { appointmentsPath, clientsPath, profilePath, servicesPath } from "@/lib/firebase/paths";
-import { routes } from "@/lib/constants/routes";
-import type { AppointmentDocument, ClientDocument, ProfileDocument, ServiceDocument } from "@/types/firestore";
+import { localDateKey } from "@/lib/utils/local-date";
+import type { AppointmentDocument, ClientDocument, ProfileDocument } from "@/types/firestore";
 
-type DashboardAppointment = AppointmentDocument & {
-  id: string;
-};
+type DashboardAppointment = AppointmentDocument & { id: string };
 
 type DashboardState = {
   profile: Partial<ProfileDocument> | null;
   clients: ClientDocument[];
-  services: ServiceDocument[];
+  servicesCount: number;
   todayAppointments: DashboardAppointment[];
-  weekAppointments: DashboardAppointment[];
   upcomingAppointments: DashboardAppointment[];
 };
 
-const initialDashboardState: DashboardState = {
+const initialState: DashboardState = {
   profile: null,
   clients: [],
-  services: [],
+  servicesCount: 0,
   todayAppointments: [],
-  weekAppointments: [],
   upcomingAppointments: []
 };
+
+const navItems = [
+  { label: "Dashboard", href: routes.dashboard, active: true },
+  { label: "Agenda", href: routes.appointments, active: false },
+  { label: "Clienti", href: routes.clients, active: false },
+  { label: "Servizi", href: routes.services, active: false },
+  { label: "Magazzino", href: routes.studioMagazzino, active: false },
+  { label: "Statistiche", href: routes.statistics, active: false }
+];
 
 function startOfToday() {
   const date = new Date();
@@ -72,30 +60,21 @@ function startOfTomorrow() {
   return date;
 }
 
-function startOfWeek() {
-  const date = startOfToday();
-  const day = date.getDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  date.setDate(date.getDate() + diff);
-  return date;
-}
-
 function formatCurrency(value: number) {
   return new Intl.NumberFormat("it-IT", {
     style: "currency",
     currency: "EUR",
-    maximumFractionDigits: 0
+    minimumFractionDigits: 2
   }).format(value);
 }
 
-function formatAppointmentTime(timestamp: Timestamp) {
-  return new Intl.DateTimeFormat("it-IT", {
-    hour: "2-digit",
-    minute: "2-digit"
-  }).format(timestamp.toDate());
+function formatTime(timestamp: Timestamp) {
+  return new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit" }).format(
+    timestamp.toDate()
+  );
 }
 
-function formatAppointmentDay(timestamp: Timestamp) {
+function formatDay(timestamp: Timestamp) {
   return new Intl.DateTimeFormat("it-IT", {
     weekday: "short",
     day: "2-digit",
@@ -103,70 +82,55 @@ function formatAppointmentDay(timestamp: Timestamp) {
   }).format(timestamp.toDate());
 }
 
+function clientFullName(client: ClientDocument) {
+  return `${client.name || ""} ${client.surname || ""}`.trim() || "Cliente";
+}
+
+function whatsappRecallUrl(client: ClientDocument, businessName: string) {
+  const digits = (client.phone || "").replace(/\D/g, "");
+  if (!digits) return null;
+  const international = digits.startsWith("39") ? digits : digits.length === 10 ? `39${digits}` : digits;
+  const firstName = (client.name || "").trim();
+  const text = `Ciao${firstName ? ` ${firstName}` : ""}, sono ${businessName}. È il momento di prenotare il tuo prossimo trattamento: vuoi che fissiamo un appuntamento?`;
+  return `https://wa.me/${international}?text=${encodeURIComponent(text)}`;
+}
+
+function profileSubtitle(profile: Partial<ProfileDocument> | null) {
+  const parts: string[] = [];
+  if (profile?.aestheticMode === "centro_estetico") parts.push("Centro estetico");
+  if (profile?.aestheticMode === "estetista_indipendente") parts.push("Estetista indipendente");
+  if (profile?.workLocation === "studio") parts.push("ricevi a casa/studio");
+  if (profile?.workLocation === "domicilio") parts.push("vai a domicilio");
+  if (profile?.workLocation === "entrambi") parts.push("studio e domicilio");
+  if (profile?.openingTime && profile?.closingTime) {
+    parts.push(`${profile.openingTime}–${profile.closingTime}`);
+  } else if (profile?.openingHours) {
+    parts.push(profile.openingHours);
+  }
+  return parts.join(" · ");
+}
+
 export function DashboardHome() {
   const { user } = useAuth();
-  const [state, setState] = useState<DashboardState>(initialDashboardState);
-  const [loadingSections, setLoadingSections] = useState({
-    profile: true,
-    clients: true,
-    services: true,
-    todayAppointments: true,
-    weekAppointments: true,
-    upcomingAppointments: true
-  });
+  const [state, setState] = useState<DashboardState>(initialState);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const profileComplete = Boolean(
-    state.profile?.businessName && state.profile?.ownerName && state.profile?.email && state.profile?.phone
-  );
-
-  const profileTitle = state.profile?.businessName || "Benvenuto in Beauty&Souls.";
-  const ownerName = state.profile?.ownerName || state.profile?.displayName || user?.displayName || "";
-  const greeting = profileComplete
-    ? ownerName
-      ? `Ciao ${ownerName}, ecco la situazione reale del tuo studio.`
-      : "Ecco la situazione reale del tuo studio."
-    : "Completa il profilo per iniziare.";
-
-  const setupActions = useMemo(
-    () => [
-      {
-        title: "Completa il profilo",
-        description: "Aggiungi dati attivita', titolare e contatti.",
-        href: routes.studioMioStudio,
-        done: profileComplete
-      },
-      {
-        title: "Aggiungi il primo cliente",
-        description: "Crea una scheda cliente da usare nei test reali.",
-        href: "/clients",
-        done: state.clients.length > 0
-      },
-      {
-        title: "Crea il primo servizio",
-        description: "Prepara il catalogo trattamenti per l'agenda.",
-        href: "/services",
-        done: state.services.length > 0
-      },
-      {
-        title: "Programma il primo appuntamento",
-        description: "Collega cliente, servizio e orario in agenda.",
-        href: "/appointments",
-        done: state.upcomingAppointments.length > 0 || state.todayAppointments.length > 0
-      }
-    ],
-    [profileComplete, state.clients.length, state.services.length, state.todayAppointments.length, state.upcomingAppointments.length]
-  );
-
   useEffect(() => {
-    if (!user) {
-      return;
-    }
-
+    if (!user) return;
     setError("");
     const todayStart = Timestamp.fromDate(startOfToday());
     const tomorrowStart = Timestamp.fromDate(startOfTomorrow());
-    const weekStart = Timestamp.fromDate(startOfWeek());
+    let pending = 5;
+    const done = () => {
+      pending -= 1;
+      if (pending <= 0) setLoading(false);
+    };
+    const fail = (label: string) => (snapshotError: unknown) => {
+      console.error(`Dashboard ${label} subscription failed`, snapshotError);
+      setError("Non siamo riusciti ad aggiornare la dashboard. Riprova tra poco.");
+      done();
+    };
 
     const unsubscribers = [
       onSnapshot(
@@ -176,13 +140,9 @@ export function DashboardHome() {
             ...current,
             profile: snapshot.exists() ? (snapshot.data() as Partial<ProfileDocument>) : null
           }));
-          setLoadingSections((current) => ({ ...current, profile: false }));
+          done();
         },
-        (snapshotError) => {
-          console.error("Dashboard profile subscription failed", snapshotError);
-          setError("Non siamo riusciti ad aggiornare la dashboard. Riprova tra poco.");
-          setLoadingSections((current) => ({ ...current, profile: false }));
-        }
+        fail("profile")
       ),
       onSnapshot(
         query(collection(db, clientsPath(user.uid)), orderBy("name", "asc"), limit(100)),
@@ -191,28 +151,17 @@ export function DashboardHome() {
             ...current,
             clients: snapshot.docs.map((clientDoc) => clientDoc.data() as ClientDocument)
           }));
-          setLoadingSections((current) => ({ ...current, clients: false }));
+          done();
         },
-        (snapshotError) => {
-          console.error("Dashboard clients subscription failed", snapshotError);
-          setError("Non siamo riusciti ad aggiornare la dashboard. Riprova tra poco.");
-          setLoadingSections((current) => ({ ...current, clients: false }));
-        }
+        fail("clients")
       ),
       onSnapshot(
         query(collection(db, servicesPath(user.uid)), orderBy("name", "asc"), limit(100)),
         (snapshot) => {
-          setState((current) => ({
-            ...current,
-            services: snapshot.docs.map((serviceDoc) => serviceDoc.data() as ServiceDocument)
-          }));
-          setLoadingSections((current) => ({ ...current, services: false }));
+          setState((current) => ({ ...current, servicesCount: snapshot.size }));
+          done();
         },
-        (snapshotError) => {
-          console.error("Dashboard services subscription failed", snapshotError);
-          setError("Non siamo riusciti ad aggiornare la dashboard. Riprova tra poco.");
-          setLoadingSections((current) => ({ ...current, services: false }));
-        }
+        fail("services")
       ),
       onSnapshot(
         query(
@@ -229,16 +178,17 @@ export function DashboardHome() {
               ...(appointmentDoc.data() as AppointmentDocument)
             }))
           }));
-          setLoadingSections((current) => ({ ...current, todayAppointments: false }));
+          done();
         },
-        (snapshotError) => {
-          console.error("Dashboard today appointments subscription failed", snapshotError);
-          setError("Non siamo riusciti ad aggiornare la dashboard. Riprova tra poco.");
-          setLoadingSections((current) => ({ ...current, todayAppointments: false }));
-        }
+        fail("today appointments")
       ),
       onSnapshot(
-        query(collection(db, appointmentsPath(user.uid)), where("date", ">=", todayStart), orderBy("date", "asc"), limit(5)),
+        query(
+          collection(db, appointmentsPath(user.uid)),
+          where("date", ">=", Timestamp.now()),
+          orderBy("date", "asc"),
+          limit(5)
+        ),
         (snapshot) => {
           setState((current) => ({
             ...current,
@@ -247,143 +197,79 @@ export function DashboardHome() {
               ...(appointmentDoc.data() as AppointmentDocument)
             }))
           }));
-          setLoadingSections((current) => ({ ...current, upcomingAppointments: false }));
+          done();
         },
-        (snapshotError) => {
-          console.error("Dashboard upcoming appointments subscription failed", snapshotError);
-          setError("Non siamo riusciti ad aggiornare la dashboard. Riprova tra poco.");
-          setLoadingSections((current) => ({ ...current, upcomingAppointments: false }));
-        }
-      ),
-      onSnapshot(
-        query(collection(db, appointmentsPath(user.uid)), where("date", ">=", weekStart), orderBy("date", "asc"), limit(200)),
-        (snapshot) => {
-          setState((current) => ({
-            ...current,
-            weekAppointments: snapshot.docs.map((appointmentDoc) => ({
-              id: appointmentDoc.id,
-              ...(appointmentDoc.data() as AppointmentDocument)
-            }))
-          }));
-          setLoadingSections((current) => ({ ...current, weekAppointments: false }));
-        },
-        (snapshotError) => {
-          console.error("Dashboard week appointments subscription failed", snapshotError);
-          setError("Non siamo riusciti ad aggiornare la dashboard. Riprova tra poco.");
-          setLoadingSections((current) => ({ ...current, weekAppointments: false }));
-        }
+        fail("upcoming appointments")
       )
     ];
 
-    return () => {
-      unsubscribers.forEach((unsubscribe) => unsubscribe());
-    };
+    return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
   }, [user]);
 
-  const isLoading = Object.values(loadingSections).some(Boolean);
-  const todayRevenue = useMemo(
-    () =>
-      state.todayAppointments
-        .filter((appointment) => appointment.status === "Completato")
-        .reduce((total, appointment) => total + (appointment.price || 0), 0),
+  const businessName = state.profile?.businessName || "Beauty&Souls";
+  const subtitle = profileSubtitle(state.profile);
+
+  const activeToday = useMemo(
+    () => state.todayAppointments.filter((appointment) => appointment.status !== "Annullato"),
     [state.todayAppointments]
   );
-  const weekRevenue = useMemo(
-    () =>
-      state.weekAppointments
-        .filter((appointment) => appointment.status === "Completato")
-        .reduce((total, appointment) => total + (appointment.price || 0), 0),
-    [state.weekAppointments]
-  );
-  const topService = useMemo(() => {
-    const counts = new Map<string, number>();
-    state.weekAppointments.forEach((appointment) => {
-      if (!appointment.serviceName) {
-        return;
-      }
-      counts.set(appointment.serviceName, (counts.get(appointment.serviceName) || 0) + 1);
-    });
+  const expectedToday = activeToday.reduce((total, appointment) => total + (appointment.price || 0), 0);
+  const completedToday = activeToday
+    .filter((appointment) => appointment.status === "Completato")
+    .reduce((total, appointment) => total + (appointment.price || 0), 0);
+  const nextAppointment =
+    state.upcomingAppointments.find((appointment) => appointment.status !== "Annullato") || null;
 
-    return Array.from(counts.entries()).sort((first, second) => second[1] - first[1])[0]?.[0] || "";
-  }, [state.weekAppointments]);
+  const recalls = useMemo(() => {
+    const todayKey = localDateKey(new Date());
+    const limitDate = new Date();
+    limitDate.setDate(limitDate.getDate() + 7);
+    const limitKey = localDateKey(limitDate);
+    return state.clients
+      .filter((client) => client.nextRecallDate && client.nextRecallDate <= limitKey)
+      .sort((a, b) => (a.nextRecallDate || "").localeCompare(b.nextRecallDate || ""))
+      .slice(0, 4)
+      .map((client) => ({
+        client,
+        overdue: Boolean(client.nextRecallDate && client.nextRecallDate < todayKey),
+        today: client.nextRecallDate === todayKey
+      }));
+  }, [state.clients]);
 
-  const nextAppointment = state.upcomingAppointments[0];
-  const pendingSetupCount = setupActions.filter((action) => !action.done).length;
-  const quickActions = [
-    {
-      label: "Appuntamento",
-      href: "/appointments",
-      icon: CalendarPlus,
-      tone: "primary" as const
-    },
-    {
-      label: "Cliente",
-      href: "/clients",
-      icon: Users,
-      tone: "mint" as const
-    },
-    {
-      label: "vCard",
-      href: "/clients",
-      icon: FileUp,
-      tone: "gold" as const
-    },
-    {
-      label: "Il mio studio",
-      href: routes.studioMioStudio,
-      icon: Store,
-      tone: "lavender" as const
-    }
+  const kpis = [
+    { label: "Incasso previsto oggi", value: formatCurrency(expectedToday) },
+    { label: "Già completato oggi", value: formatCurrency(completedToday) },
+    { label: "Trattamenti oggi", value: String(activeToday.length) },
+    { label: "Clienti", value: String(state.clients.length) }
   ];
-  const appMetrics = [
-    {
-      label: "Oggi",
-      value: String(state.todayAppointments.length),
-      helper: state.todayAppointments.length ? "appuntamenti" : "agenda libera",
-      icon: Clock3,
-      tone: "primary" as const
-    },
-    {
-      label: "Clienti",
-      value: String(state.clients.length),
-      helper: state.clients.length ? "schede salvate" : "da aggiungere",
-      icon: Users,
-      tone: "mint" as const
-    },
-    {
-      label: "Incasso",
-      value: formatCurrency(todayRevenue),
-      helper: "oggi",
-      icon: Euro,
-      tone: "gold" as const
-    },
-    {
-      label: "Settimana",
-      value: formatCurrency(weekRevenue),
-      helper: topService || "nessun servizio top",
-      icon: Gem,
-      tone: "lavender" as const
-    }
-  ];
+
+  const setupPending =
+    !state.profile?.businessName || state.clients.length === 0 || state.servicesCount === 0;
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[430px] space-y-5 pb-4 animate-fade-up lg:max-w-6xl lg:space-y-7">
-      <header className="flex items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="grid size-12 shrink-0 place-items-center rounded-[18px] bg-beauty-primary text-[18px] font-black text-white shadow-beauty">
-            N
-          </div>
-          <div className="min-w-0">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-beauty-muted">Beauty&Souls</p>
-            {loadingSections.profile ? (
-              <Skeleton className="mt-2 h-5 w-40" />
-            ) : (
-              <h1 className="truncate text-[22px] font-bold leading-tight text-beauty-text">{profileTitle}</h1>
-            )}
-          </div>
+    <div className="mx-auto w-full min-w-0 max-w-[430px] space-y-5 pb-4 animate-fade-up lg:max-w-6xl">
+      <header className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-[13px] font-bold uppercase tracking-[0.18em] text-beauty-primary">
+            Beauty&amp;Souls
+          </p>
+          {loading ? (
+            <Skeleton className="mt-3 h-10 w-64 max-w-full" />
+          ) : (
+            <h1 className="mt-2 break-words text-[34px] font-black leading-[1.05] text-beauty-text sm:text-[42px]">
+              {businessName}
+            </h1>
+          )}
+          {subtitle ? (
+            <p className="mt-3 text-[16px] leading-6 text-beauty-muted">{subtitle}</p>
+          ) : (
+            <p className="mt-3 text-[16px] leading-6 text-beauty-muted">
+              Agenda, clienti e trattamenti in un unico posto.
+            </p>
+          )}
         </div>
         <Link
-          href="/notifications"
+          href={routes.notifications}
           className="grid size-11 shrink-0 place-items-center rounded-full border border-beauty-border/80 bg-beauty-elevated shadow-beauty-soft transition active:scale-95"
           aria-label="Apri notifiche"
         >
@@ -392,213 +278,153 @@ export function DashboardHome() {
       </header>
 
       {error ? (
-        <Card className="border-beauty-danger/30 text-[14px] text-beauty-danger">{error}</Card>
+        <div className="rounded-[24px] border border-beauty-danger/30 bg-beauty-elevated p-4 text-[14px] text-beauty-danger">
+          {error}
+        </div>
       ) : null}
 
-      <section className="w-full min-w-0 overflow-hidden rounded-[28px] border border-beauty-border/70 bg-beauty-elevated/95 p-5 shadow-beauty-floating backdrop-blur lg:grid lg:grid-cols-[1.2fr_0.8fr] lg:gap-6 lg:p-7">
-        <div className="w-full min-w-0 space-y-5">
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <p className="text-[14px] font-medium text-beauty-muted">{greeting}</p>
-              <h2 className="mt-2 text-[34px] font-black leading-none text-beauty-text sm:text-[42px]">Oggi</h2>
-            </div>
-            <div className="rounded-full bg-beauty-primary/12 px-3 py-1.5 text-[12px] font-bold text-beauty-primary">
-              {pendingSetupCount ? `${pendingSetupCount} step` : "Pronta"}
-            </div>
-          </div>
+      <nav
+        aria-label="Sezioni principali"
+        className="grid grid-cols-3 gap-1 rounded-[28px] border border-beauty-border/70 bg-beauty-elevated/90 p-2 shadow-beauty-soft lg:grid-cols-6"
+      >
+        {navItems.map((item) => (
+          <Link
+            key={item.label}
+            href={item.href}
+            aria-current={item.active ? "page" : undefined}
+            className={`flex min-h-12 items-center justify-center rounded-full px-2 text-center text-[15px] font-bold transition active:scale-[0.98] ${
+              item.active
+                ? "bg-beauty-primary text-white shadow-beauty"
+                : "text-beauty-muted hover:text-beauty-text"
+            }`}
+          >
+            {item.label}
+          </Link>
+        ))}
+      </nav>
 
-          {loadingSections.todayAppointments ? (
-            <Skeleton className="h-28" />
-          ) : nextAppointment ? (
-            <Link
-              href="/appointments"
-              className="group flex items-center gap-4 rounded-[24px] bg-beauty-card/85 p-4 transition active:scale-[0.99] lg:max-w-xl"
-            >
-              <div className="grid size-16 shrink-0 place-items-center rounded-[22px] bg-beauty-primary text-[16px] font-black text-white shadow-beauty">
-                {formatAppointmentTime(nextAppointment.date)}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[17px] font-bold text-beauty-text">
-                  {nextAppointment.clientNameSnapshot || "Cliente"}
+      <section aria-label="Numeri di oggi" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {loading
+          ? kpis.map((kpi) => <Skeleton key={kpi.label} className="h-36 w-full rounded-[28px]" />)
+          : kpis.map((kpi) => (
+              <article
+                key={kpi.label}
+                className="min-w-0 rounded-[28px] border border-beauty-border/70 bg-beauty-elevated/90 p-5 shadow-beauty-soft"
+              >
+                <p className="text-[15px] leading-5 text-beauty-muted">{kpi.label}</p>
+                <p className="mt-4 break-words text-[32px] font-black leading-none text-beauty-text">
+                  {kpi.value}
                 </p>
-                <p className="mt-1 truncate text-[13px] text-beauty-muted">
-                  {formatAppointmentDay(nextAppointment.date)} - {nextAppointment.serviceName || "Servizio"}
-                </p>
-              </div>
-              <ChevronRight aria-hidden="true" className="size-5 text-beauty-muted transition group-hover:translate-x-0.5" />
-            </Link>
-          ) : (
-            <div className="rounded-[24px] bg-beauty-card/85 p-4">
-              <p className="text-[17px] font-bold text-beauty-text">Nessun appuntamento in agenda</p>
-              <p className="mt-1 text-[13px] leading-5 text-beauty-muted">Crea il primo appuntamento quando lo studio e pronto.</p>
-            </div>
-          )}
-
-          <div className="grid grid-cols-2 gap-3 lg:max-w-xl">
-            <div className="rounded-[22px] bg-beauty-primary/10 p-4">
-              <p className="text-[12px] font-semibold text-beauty-muted">Incasso oggi</p>
-              <p className="mt-2 text-[24px] font-black leading-none text-beauty-text">{formatCurrency(todayRevenue)}</p>
-            </div>
-            <div className="rounded-[22px] bg-beauty-mint/10 p-4">
-              <p className="text-[12px] font-semibold text-beauty-muted">Clienti</p>
-              <p className="mt-2 text-[24px] font-black leading-none text-beauty-text">{state.clients.length}</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-5 grid w-full min-w-0 grid-cols-1 gap-3 lg:mt-0">
-          {quickActions.map((action) => (
-            <Link
-              key={action.label}
-              href={action.href}
-              className="flex items-center justify-between rounded-[22px] border border-beauty-border/60 bg-beauty-surface/70 p-3 shadow-beauty-soft transition hover:-translate-y-0.5 active:scale-[0.99]"
-            >
-              <span className="flex min-w-0 items-center gap-3">
-                <IconBadge icon={action.icon} tone={action.tone} />
-                <span className="truncate text-[15px] font-bold text-beauty-text">{action.label}</span>
-              </span>
-              <ChevronRight aria-hidden="true" className="size-5 text-beauty-muted" />
-            </Link>
-          ))}
-        </div>
+              </article>
+            ))}
       </section>
 
-      <section className="w-full min-w-0 pb-1">
-        <div className="grid w-full min-w-0 grid-cols-2 gap-3 lg:grid-cols-4">
-        {isLoading ? (
-          <>
-            <Skeleton className="h-28 w-full min-w-0 rounded-[24px]" />
-            <Skeleton className="h-28 w-full min-w-0 rounded-[24px]" />
-            <Skeleton className="h-28 w-full min-w-0 rounded-[24px]" />
-            <Skeleton className="h-28 w-full min-w-0 rounded-[24px]" />
-          </>
+      <section className="rounded-[28px] border border-beauty-border/70 bg-beauty-elevated/90 p-5 shadow-beauty-soft">
+        <h2 className="text-[26px] font-black leading-tight text-beauty-text">Prossimo appuntamento</h2>
+        {loading ? (
+          <Skeleton className="mt-4 h-24 w-full rounded-[24px]" />
+        ) : nextAppointment ? (
+          <Link
+            href={routes.appointments}
+            className="mt-4 flex items-center gap-4 rounded-[24px] bg-beauty-card/85 p-4 transition active:scale-[0.99]"
+          >
+            <div className="grid size-16 shrink-0 place-items-center rounded-[22px] bg-beauty-primary text-[16px] font-black text-white shadow-beauty">
+              {formatTime(nextAppointment.date)}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[18px] font-bold text-beauty-text">
+                {nextAppointment.clientNameSnapshot || "Cliente"}
+              </p>
+              <p className="mt-1 truncate text-[14px] text-beauty-muted">
+                {formatDay(nextAppointment.date)} · {nextAppointment.serviceName || "Servizio"}
+                {nextAppointment.room ? ` · ${nextAppointment.room}` : ""}
+              </p>
+            </div>
+            <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-beauty-muted" />
+          </Link>
         ) : (
-          appMetrics.map((metric) => (
-            <article
-              key={metric.label}
-              className="w-full min-w-0 rounded-[24px] border border-beauty-border/70 bg-beauty-elevated/90 p-4 shadow-beauty-soft backdrop-blur"
+          <div className="mt-4 rounded-[24px] border border-dashed border-beauty-border bg-beauty-card/60 p-6 text-center">
+            <p className="text-[20px] font-black text-beauty-text">Agenda libera</p>
+            <p className="mt-2 text-[14px] leading-5 text-beauty-muted">
+              Non ci sono appuntamenti futuri. Creane uno dalla tua agenda.
+            </p>
+            <Link
+              href={routes.appointments}
+              className="mt-4 inline-flex min-h-11 items-center rounded-full bg-beauty-primary px-5 text-[15px] font-bold text-white shadow-beauty transition active:scale-[0.98]"
             >
-              <IconBadge icon={metric.icon} tone={metric.tone} />
-              <p className="mt-4 text-[12px] font-semibold text-beauty-muted">{metric.label}</p>
-              <p className="mt-1 truncate text-[24px] font-black leading-none text-beauty-text">{metric.value}</p>
-              <p className="mt-2 truncate text-[12px] text-beauty-subtle">{metric.helper}</p>
-            </article>
-          ))
+              Apri agenda
+            </Link>
+          </div>
         )}
-        </div>
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-[1.05fr_0.95fr] lg:gap-7">
-        <div className="space-y-5 lg:space-y-7">
-          <section className="space-y-3">
-            <SectionHeader title="Agenda" caption="Oggi" />
-            {loadingSections.todayAppointments ? (
-              <Card className="rounded-[24px]">
-                <Skeleton className="h-16" />
-              </Card>
-            ) : state.todayAppointments.length ? (
-              <div className="space-y-2">
-                {state.todayAppointments.map((appointment) => (
-                  <div
-                    key={appointment.id}
-                    className="flex items-center gap-3 rounded-[24px] border border-beauty-border/60 bg-beauty-surface/70 p-3 shadow-beauty-soft"
-                  >
-                    <div className="grid h-12 w-14 shrink-0 place-items-center rounded-[18px] bg-beauty-primary/12 text-[13px] font-bold text-beauty-primary">
-                      {formatAppointmentTime(appointment.date)}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[15px] font-semibold text-beauty-text">
-                        {appointment.clientNameSnapshot || "Cliente"}
-                      </p>
-                      <p className="truncate text-[12px] text-beauty-muted">{appointment.serviceName || "Servizio"}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <EmptyState
-                title="Nessun appuntamento oggi"
-                description="Quando programmerai appuntamenti reali, appariranno qui."
-              />
-            )}
-          </section>
-
-          <section className="space-y-3">
-            <SectionHeader title="Primi passi" caption={pendingSetupCount ? `${pendingSetupCount} azioni aperte` : "Setup completo"} />
-            <div className="-mx-beauty-page flex snap-x gap-3 overflow-x-auto px-beauty-page pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:px-0">
-              {setupActions.map((action) => (
-                <Link
-                  key={action.title}
-                  href={action.href}
-                  className="group flex min-h-28 min-w-[250px] snap-start items-start gap-3 rounded-[24px] border border-beauty-border/70 bg-beauty-elevated/80 p-4 text-left shadow-beauty-soft transition duration-200 hover:-translate-y-0.5 hover:shadow-beauty sm:min-w-0"
-                >
-                  <IconBadge icon={action.done ? CheckCircle2 : Sparkles} tone={action.done ? "mint" : "primary"} />
-                  <span className="min-w-0">
-                    <span className="block text-[15px] font-bold text-beauty-text">{action.title}</span>
-                    <span className="mt-1 block text-[12px] leading-5 text-beauty-muted">{action.description}</span>
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </section>
-        </div>
-
-        <aside className="space-y-5 lg:space-y-7">
-          <Card className="space-y-4 rounded-[24px]">
-            <div className="flex items-start gap-3">
-              <IconBadge icon={UserRound} tone="primary" />
-              <div>
-                <p className="text-[17px] font-bold text-beauty-text">Profilo studio</p>
-                <p className="mt-1 text-[13px] leading-5 text-beauty-muted">
-                  {profileComplete ? "Informazioni principali salvate." : "Completa il profilo per personalizzare la beta."}
-                </p>
-              </div>
-            </div>
-            <div className="space-y-2 text-[14px] text-beauty-muted">
-              <p>{state.profile?.ownerName ? `Titolare: ${state.profile.ownerName}` : "Titolare non inserito"}</p>
-              <p>{state.profile?.phone ? `Telefono: ${state.profile.phone}` : "Telefono non inserito"}</p>
-              <p>{state.profile?.email ? `Email: ${state.profile.email}` : "Email non inserita"}</p>
-            </div>
-          </Card>
-
-          <Card className="space-y-4 rounded-[24px]">
-            <SectionHeader title="Prossimi" caption="Prenotazioni future" />
-            {loadingSections.upcomingAppointments ? (
-              <Skeleton className="h-20" />
-            ) : state.upcomingAppointments.length ? (
-              <div className="space-y-3">
-                {state.upcomingAppointments.map((appointment) => (
-                  <div key={appointment.id} className="rounded-beauty bg-beauty-card/80 p-3">
-                    <p className="text-[14px] font-semibold text-beauty-text">
-                      {appointment.clientNameSnapshot || "Cliente"}
+      <section className="rounded-[28px] border border-beauty-border/70 bg-beauty-elevated/90 p-5 shadow-beauty-soft">
+        <h2 className="text-[26px] font-black leading-tight text-beauty-text">Da fare ora</h2>
+        <h3 className="mt-5 text-[19px] font-black text-beauty-text">Clienti da richiamare</h3>
+        {loading ? (
+          <Skeleton className="mt-4 h-28 w-full rounded-[24px]" />
+        ) : recalls.length ? (
+          <div className="mt-4 space-y-3">
+            {recalls.map(({ client, overdue, today }) => {
+              const whatsapp = whatsappRecallUrl(client, businessName);
+              return (
+                <article key={client.syncId || clientFullName(client)} className="rounded-[24px] bg-beauty-card/85 p-5">
+                  <p className="text-[19px] font-black text-beauty-text">{clientFullName(client)}</p>
+                  <p className="mt-2 text-[15px] leading-6 text-beauty-muted">
+                    {overdue
+                      ? `Richiamo scaduto il ${client.nextRecallDate}.`
+                      : today
+                        ? "Richiamo previsto per oggi."
+                        : `Richiamo previsto il ${client.nextRecallDate}.`}
+                  </p>
+                  {whatsapp ? (
+                    <a
+                      href={whatsapp}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-3 inline-flex min-h-11 items-center text-[16px] font-black text-beauty-primary"
+                    >
+                      Prepara richiamo WhatsApp
+                    </a>
+                  ) : (
+                    <p className="mt-3 text-[14px] text-beauty-muted">
+                      Telefono non inserito nella scheda cliente.
                     </p>
-                    <p className="mt-1 text-[12px] text-beauty-muted">
-                      {formatAppointmentDay(appointment.date)} alle {formatAppointmentTime(appointment.date)}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <EmptyState
-                title="Nessuna prenotazione futura"
-                description="La lista si aggiornera quando l'agenda sara popolata con dati reali."
-              />
-            )}
-          </Card>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="mt-4 rounded-[24px] bg-beauty-card/60 p-5 text-[15px] leading-6 text-beauty-muted">
+            Nessun richiamo in scadenza nei prossimi 7 giorni. Quando imposti una data di richiamo
+            nella scheda cliente, la trovi qui.
+          </p>
+        )}
+      </section>
 
-          <Card className="space-y-3 rounded-[24px]">
-            <div className="flex items-start gap-3">
-              <IconBadge icon={Scissors} tone="gold" />
-              <div>
-                <p className="text-[17px] font-bold text-beauty-text">Servizi</p>
-                <p className="mt-1 text-[13px] leading-5 text-beauty-muted">
-                  {state.services.length ? "Catalogo servizi collegato." : "Nessun servizio reale ancora presente."}
-                </p>
-              </div>
-            </div>
-          </Card>
-        </aside>
-      </div>
+      {setupPending && !loading ? (
+        <section className="rounded-[28px] border border-beauty-border/70 bg-beauty-elevated/90 p-5 shadow-beauty-soft">
+          <h2 className="text-[22px] font-black text-beauty-text">Primi passi</h2>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            {!state.profile?.businessName ? (
+              <Link href={routes.studioMioStudio} className="rounded-[24px] bg-beauty-card/85 p-4 font-bold text-beauty-text">
+                Completa il profilo
+              </Link>
+            ) : null}
+            {state.clients.length === 0 ? (
+              <Link href={routes.clients} className="rounded-[24px] bg-beauty-card/85 p-4 font-bold text-beauty-text">
+                Aggiungi il primo cliente
+              </Link>
+            ) : null}
+            {state.servicesCount === 0 ? (
+              <Link href={routes.services} className="rounded-[24px] bg-beauty-card/85 p-4 font-bold text-beauty-text">
+                Crea il primo servizio
+              </Link>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }
