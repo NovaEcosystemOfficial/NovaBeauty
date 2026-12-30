@@ -367,7 +367,7 @@ export function DashboardHome() {
   ];
 
   return (
-    <div className="mx-auto max-w-[430px] space-y-5 pb-4 animate-fade-up lg:max-w-6xl lg:space-y-7">
+    <div className="mx-auto w-full min-w-0 max-w-[430px] space-y-5 pb-4 animate-fade-up lg:max-w-6xl lg:space-y-7">
       <header className="flex items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
           <div className="grid size-12 shrink-0 place-items-center rounded-[18px] bg-beauty-primary text-[18px] font-black text-white shadow-beauty">
@@ -395,8 +395,8 @@ export function DashboardHome() {
         <Card className="border-beauty-danger/30 text-[14px] text-beauty-danger">{error}</Card>
       ) : null}
 
-      <section className="overflow-hidden rounded-[28px] border border-beauty-border/70 bg-beauty-elevated/95 p-5 shadow-beauty-floating backdrop-blur lg:grid lg:grid-cols-[1.2fr_0.8fr] lg:gap-6 lg:p-7">
-        <div className="space-y-5">
+      <section className="w-full min-w-0 overflow-hidden rounded-[28px] border border-beauty-border/70 bg-beauty-elevated/95 p-5 shadow-beauty-floating backdrop-blur lg:grid lg:grid-cols-[1.2fr_0.8fr] lg:gap-6 lg:p-7">
+        <div className="w-full min-w-0 space-y-5">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <p className="text-[14px] font-medium text-beauty-muted">{greeting}</p>
@@ -446,7 +446,7 @@ export function DashboardHome() {
           </div>
         </div>
 
-        <div className="mt-5 grid gap-3 lg:mt-0">
+        <div className="mt-5 grid w-full min-w-0 grid-cols-1 gap-3 lg:mt-0">
           {quickActions.map((action) => (
             <Link
               key={action.label}
@@ -463,20 +463,20 @@ export function DashboardHome() {
         </div>
       </section>
 
-      <section className="-mx-beauty-page overflow-x-auto px-beauty-page pb-1 sm:mx-0 sm:px-0">
-        <div className="flex snap-x gap-3 lg:grid lg:grid-cols-4">
+      <section className="w-full min-w-0 pb-1">
+        <div className="grid w-full min-w-0 grid-cols-2 gap-3 lg:grid-cols-4">
         {isLoading ? (
           <>
-            <Skeleton className="h-28 min-w-[160px] snap-start rounded-[24px] lg:min-w-0" />
-            <Skeleton className="h-28 min-w-[160px] snap-start rounded-[24px] lg:min-w-0" />
-            <Skeleton className="h-28 min-w-[160px] snap-start rounded-[24px] lg:min-w-0" />
-            <Skeleton className="h-28 min-w-[160px] snap-start rounded-[24px] lg:min-w-0" />
+            <Skeleton className="h-28 w-full min-w-0 rounded-[24px]" />
+            <Skeleton className="h-28 w-full min-w-0 rounded-[24px]" />
+            <Skeleton className="h-28 w-full min-w-0 rounded-[24px]" />
+            <Skeleton className="h-28 w-full min-w-0 rounded-[24px]" />
           </>
         ) : (
           appMetrics.map((metric) => (
             <article
               key={metric.label}
-              className="min-w-[160px] snap-start rounded-[24px] border border-beauty-border/70 bg-beauty-elevated/90 p-4 shadow-beauty-soft backdrop-blur lg:min-w-0"
+              className="w-full min-w-0 rounded-[24px] border border-beauty-border/70 bg-beauty-elevated/90 p-4 shadow-beauty-soft backdrop-blur"
             >
               <IconBadge icon={metric.icon} tone={metric.tone} />
               <p className="mt-4 text-[12px] font-semibold text-beauty-muted">{metric.label}</p>
