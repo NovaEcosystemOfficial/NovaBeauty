@@ -144,7 +144,7 @@ export async function createUserBootstrapDocuments(user: User, options: Bootstra
   }
 
   try {
-    await seedDefaultServicesIfNeeded(user);
+    await ensureDefaultServicesSeeded(user);
   } catch (error) {
     throw new BootstrapWriteError(servicesPath(user.uid), error);
   }
@@ -158,13 +158,13 @@ export async function createUserBootstrapDocuments(user: User, options: Bootstra
  * login concorrenti non creano duplicati. Se la titolare cancella
  * i servizi, il flag impedisce di ricrearli a ogni login.
  */
-async function seedDefaultServicesIfNeeded(user: User) {
+export async function ensureDefaultServicesSeeded(user: User): Promise<number> {
   const settingsRef = doc(db, settingsPath(user.uid));
   const settingsSnapshot = await getDoc(settingsRef);
   const settings = settingsSnapshot.exists() ? settingsSnapshot.data() : null;
 
   if (settings?.defaultServicesSeededAt) {
-    return;
+    return 0;
   }
 
   const existing = await getDocs(query(collection(db, servicesPath(user.uid)), limit(1)));
@@ -198,10 +198,18 @@ async function seedDefaultServicesIfNeeded(user: User) {
     }
   }
 
+  // Il flag viene scritto nello stesso batch dei servizi: se la
+  // creazione fallisce, il flag non resta impostato senza servizi.
   batch.set(
     settingsRef,
     { defaultServicesSeededAt: timestamp, updatedAt: timestamp },
     { merge: true }
   );
   await batch.commit();
+  return shouldSeedDefaultServices({
+    defaultServicesSeededAt: settings?.defaultServicesSeededAt,
+    existingServicesCount: existing.size
+  })
+    ? DEFAULT_SERVICES.length
+    : 0;
 }

@@ -40,3 +40,16 @@ export function novabeautyAppFlagUpdate(
 
   return { apps: { ...appsRecord, novabeauty: true } };
 }
+
+/**
+ * Il bootstrap deve girare anche quando Firebase ripristina una
+ * sessione persistente dopo un ricaricamento (onAuthStateChanged),
+ * non solo a login/registrazione espliciti. Una volta per uid e
+ * per montaggio del provider: cambi account si', ripetizioni no.
+ */
+export function shouldRunBootstrapForSession(
+  currentUid: string | null | undefined,
+  lastBootstrappedUid: string | null | undefined
+) {
+  return Boolean(currentUid) && currentUid !== lastBootstrappedUid;
+}

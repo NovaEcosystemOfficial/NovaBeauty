@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { missingBootstrapFields, novabeautyAppFlagUpdate } from "./bootstrap-logic";
+import { missingBootstrapFields, novabeautyAppFlagUpdate, shouldRunBootstrapForSession } from "./bootstrap-logic";
 
 describe("missingBootstrapFields", () => {
   it("restituisce tutti i default se il documento non esiste", () => {
@@ -31,5 +31,18 @@ describe("novabeautyAppFlagUpdate", () => {
   it("gestisce documento o apps assenti", () => {
     expect(novabeautyAppFlagUpdate(null)).toEqual({ apps: { novabeauty: true } });
     expect(novabeautyAppFlagUpdate({})).toEqual({ apps: { novabeauty: true } });
+  });
+});
+
+describe("shouldRunBootstrapForSession", () => {
+  it("gira al ripristino di una sessione persistente gia' loggata", () => {
+    expect(shouldRunBootstrapForSession("uid-fabio", null)).toBe(true);
+  });
+  it("non rigira per lo stesso uid gia' bootstrappato", () => {
+    expect(shouldRunBootstrapForSession("uid-fabio", "uid-fabio")).toBe(false);
+  });
+  it("gira di nuovo se cambia account, mai senza utente", () => {
+    expect(shouldRunBootstrapForSession("uid-altro", "uid-fabio")).toBe(true);
+    expect(shouldRunBootstrapForSession(null, null)).toBe(false);
   });
 });

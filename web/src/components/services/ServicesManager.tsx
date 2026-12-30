@@ -13,7 +13,7 @@ import {
   writeBatch
 } from "firebase/firestore";
 import { CheckCircle2, Edit3, PackagePlus, Plus, Search, Sparkles, Trash2, X } from "lucide-react";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Card } from "@/components/ui/Card";
 import { DangerButton } from "@/components/ui/DangerButton";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -29,6 +29,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { db } from "@/lib/firebase/client";
 import { productsPath, servicesPath, settingsPath } from "@/lib/firebase/paths";
+import { ensureDefaultServicesSeeded } from "@/lib/firebase/user-documents";
 import { defaultServiceDocId, missingDefaultServices } from "@/lib/services/default-services";
 import {
   buildTemplateImportSummary,
@@ -156,26 +157,75 @@ export function ServicesManager({ androidChromeHidden = false }: { androidChrome
   const productsCollectionPath = useMemo(() => (user ? productsPath(user.uid) : null), [user]);
   const isEditing = Boolean(editingServiceId);
 
+  const seedAttemptedForUidRef = useRef<string | null>(null);
+
   useEffect(() => {
     if (!collectionPath) {
       return;
     }
 
+    let fallbackUnsubscribe: (() => void) | null = null;
+    const applySnapshot = (docs: Array<{ id: string; data: () => unknown }>) => {
+      const items = docs.map((serviceDoc) => ({
+        id: serviceDoc.id,
+        ...(serviceDoc.data() as ServiceDocument)
+      }));
+      items.sort((a, b) =>
+        `${a.category ?? ""} ${a.name ?? ""}`.localeCompare(`${b.category ?? ""} ${b.name ?? ""}`, "it")
+      );
+      setServices(items);
+      setIsLoading(false);
+    };
+
     const unsubscribe = onSnapshot(
       query(collection(db, collectionPath), orderBy("category", "asc"), orderBy("name", "asc")),
-      (snapshot) => {
-        setServices(snapshot.docs.map((serviceDoc) => ({ id: serviceDoc.id, ...(serviceDoc.data() as ServiceDocument) })));
-        setIsLoading(false);
-      },
+      (snapshot) => applySnapshot(snapshot.docs),
       (snapshotError) => {
-        console.error("Services subscription failed", snapshotError);
-        setError("Non siamo riusciti a caricare i servizi.");
-        setIsLoading(false);
+        // Indice composito category+name assente: ripiega sulla
+        // query semplice con ordinamento lato client invece di
+        // mostrare un catalogo vuoto silenzioso.
+        console.error("Services ordered subscription failed, falling back", snapshotError);
+        fallbackUnsubscribe = onSnapshot(
+          collection(db, collectionPath),
+          (snapshot) => applySnapshot(snapshot.docs),
+          (fallbackError) => {
+            console.error("Services subscription failed", fallbackError);
+            setError("Non siamo riusciti a caricare i servizi. Controlla la connessione e ricarica.");
+            setIsLoading(false);
+          }
+        );
       }
     );
 
-    return unsubscribe;
+    return () => {
+      unsubscribe();
+      fallbackUnsubscribe?.();
+    };
   }, [collectionPath]);
+
+  // Catalogo vuoto all'apertura Servizi: tenta la semina una volta
+  // (copre sessioni persistenti e flag mai impostato). Se i servizi
+  // erano stati cancellati volontariamente il flag blocca la
+  // semina automatica e resta il pulsante manuale qui sotto.
+  useEffect(() => {
+    if (!user || isLoading || services.length > 0 || search) {
+      return;
+    }
+    if (seedAttemptedForUidRef.current === user.uid) {
+      return;
+    }
+    seedAttemptedForUidRef.current = user.uid;
+    ensureDefaultServicesSeeded(user)
+      .then((seeded) => {
+        if (seeded > 0) {
+          setSuccess(`Aggiunti ${seeded} servizi classici. Prezzi e durate sono modificabili.`);
+        }
+      })
+      .catch((seedError) => {
+        console.error("Default services seed on Services open failed", seedError);
+        setError("Non siamo riusciti ad aggiungere i servizi classici. Usa il pulsante qui sotto per riprovare.");
+      });
+  }, [user, isLoading, services.length, search]);
 
   useEffect(() => {
     if (!productsCollectionPath) return;
