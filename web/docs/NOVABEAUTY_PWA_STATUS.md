@@ -143,3 +143,8 @@ La proposta di hardening Firebase è documentata in `web/docs/FIREBASE_RULES_PRO
 
 - Causa: il bootstrap con semina girava solo a login/registrazione espliciti; `onAuthStateChanged` ripristinava la sessione senza bootstrap, quindi un account gia' loggato che ricaricava non riceveva i servizi classici.
 - Fix: bootstrap idempotente anche al ripristino sessione in `AuthContext` (una volta per uid, logica pura `shouldRunBootstrapForSession` testata), tentativo di semina anche all'apertura Servizi con catalogo vuoto (`ensureDefaultServicesSeeded`), flag scritto nello stesso batch dei servizi, fallback query Servizi senza `orderBy` composito con ordinamento lato client ed errore visibile se anche il fallback fallisce. Pulsante manuale "Aggiungi servizi classici" resta a catalogo vuoto.
+
+## Logout visibile in Impostazioni (31 dicembre 2026)
+
+- Bug UX riferito da Fabio loggato: in Studio/Impostazioni non si trovava il logout; esisteva solo in fondo al profilo "Il mio studio" (`ProfileForm` → `LogoutButton`), con etichetta inglese "Logout".
+- Fix: pulsante rinominato "Esci", stile distinto dal rosso distruttivo di elimina account; nuova sezione "Account" in `AppSettings` sopra "Elimina account e dati" con email account corrente, spiegazione che i dati restano salvati e redirect a `/login` dopo `signOut`.

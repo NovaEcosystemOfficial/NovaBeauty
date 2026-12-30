@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Bell, ChevronRight } from "lucide-react";
+import { LogoutButton } from "@/components/auth/LogoutButton";
 import { SubpageHeader } from "@/components/layout/SubpageHeader";
 import { Card } from "@/components/ui/Card";
 import { DataExportPanel } from "@/components/studio/DataExportPanel";
@@ -118,6 +119,19 @@ export function AppSettings() {
         <Card className="flex flex-wrap gap-4 p-4 text-[13px] font-semibold text-beauty-primary">
           <Link href={routes.privacy}>Informativa privacy</Link>
           <Link href={routes.termini}>Termini di servizio</Link>
+        </Card>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-[13px] font-semibold uppercase tracking-[0.12em] text-beauty-muted">Account</h2>
+        <Card className="space-y-3 p-4">
+          <div>
+            <p className="text-[15px] font-semibold text-beauty-text">Esci da Beauty&amp;Souls</p>
+            <p className="text-[13px] text-beauty-muted">
+              Chiudi la sessione su questo dispositivo. I tuoi dati restano salvati nel tuo account.
+            </p>
+          </div>
+          <LogoutButton showEmail />
         </Card>
         <DeleteAccountPanel />
       </section>
