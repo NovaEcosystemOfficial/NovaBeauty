@@ -12,7 +12,7 @@ export default function OfflinePage() {
           <IconBadge icon={WifiOff} tone="primary" />
         </div>
         <div>
-          <h1 className="text-[28px] font-bold">NovaBeauty e&apos; offline</h1>
+          <h1 className="text-[28px] font-bold">Beauty&Souls e&apos; offline</h1>
           <p className="mt-2 text-[14px] leading-6 text-beauty-muted">
             Controlla la connessione e riapri la dashboard. I dati reali verranno aggiornati appena torni online.
           </p>

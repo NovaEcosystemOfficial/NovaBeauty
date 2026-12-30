@@ -75,7 +75,7 @@ export function DataExportPanel() {
       const collections = await loadCollections();
       const payload = buildBackupPayload(collections);
       downloadFile(
-        `novabeauty-backup-${new Date().toISOString().slice(0, 10)}.json`,
+        `beautysouls-backup-${new Date().toISOString().slice(0, 10)}.json`,
         JSON.stringify(payload, null, 2),
         "application/json"
       );
@@ -96,7 +96,7 @@ export function DataExportPanel() {
       const collections = await loadCollections();
       const csv = recordsToCsv(collections[collectionKey]);
       downloadFile(
-        `novabeauty-${collectionKey}-${new Date().toISOString().slice(0, 10)}.csv`,
+        `beautysouls-${collectionKey}-${new Date().toISOString().slice(0, 10)}.csv`,
         `\uFEFF${csv}`,
         "text/csv;charset=utf-8"
       );

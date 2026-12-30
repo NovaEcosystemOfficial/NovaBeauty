@@ -93,7 +93,7 @@ export function NotificationsCenter() {
     },
     unsupported: {
       title: "Push non disponibili",
-      description: "Questo browser non supporta le notifiche push web. Su iPhone installa NovaBeauty nella schermata Home.",
+      description: "Questo browser non supporta le notifiche push web. Su iPhone installa Beauty&Souls nella schermata Home.",
       tone: "lavender" as const
     },
     "not-configured": {
@@ -108,7 +108,7 @@ export function NotificationsCenter() {
     },
     enabled: {
       title: "Notifiche attive",
-      description: "Il permesso e attivo. Al rientro nell'app NovaBeauty aggiorna il token in automatico.",
+      description: "Il permesso e attivo. Al rientro nell'app Beauty&Souls aggiorna il token in automatico.",
       tone: "mint" as const
     },
     blocked: {
@@ -350,7 +350,7 @@ export function NotificationsCenter() {
         </div>
         <p className="text-[12px] leading-5 text-beauty-subtle">
           Nota: il suono delle notifiche di sistema dipende da iOS, Android, browser e modalita silenziosa. Quando l&apos;app e aperta,
-          NovaBeauty mostra anche una notifica interna.
+          Beauty&Souls mostra anche una notifica interna.
         </p>
         {error ? <ErrorMessage message={error} /> : null}
         {success ? <SuccessMessage message={success} /> : null}
@@ -416,7 +416,7 @@ export function NotificationsCenter() {
       ) : (
         <EmptyState
           title="Nessuna notifica"
-          description="Quando NovaBeauty registrera' eventi reali, li troverai qui."
+          description="Quando Beauty&Souls registrera' eventi reali, li troverai qui."
         />
       )}
     </div>

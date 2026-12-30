@@ -3,6 +3,8 @@ export const routes = {
   demo: "/demo",
   register: "/register",
   resetPassword: "/reset-password",
+  privacy: "/privacy",
+  termini: "/termini",
   dashboard: "/dashboard",
   clients: "/clients",
   clientSheet: (clientId: string) => `/clients/${clientId}`,

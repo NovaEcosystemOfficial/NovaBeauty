@@ -369,7 +369,7 @@ export function DemoInventory({ state, setState, announce, fail }: Props) {
       <article className={cardClass}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h2 className="text-xl font-bold">Ordini da riordinare</h2><p className="text-sm text-beauty-muted">Quantità consigliata fino all’obiettivo, modificabile prima di inviare.</p></div>
-          <button className={secondaryButton} type="button" disabled={!reorderGroups.length} onClick={() => downloadCsv("novabeauty-ordini.csv", reorderCsv(reorderGroups))}>Export ordini CSV</button>
+          <button className={secondaryButton} type="button" disabled={!reorderGroups.length} onClick={() => downloadCsv("beautysouls-ordini.csv", reorderCsv(reorderGroups))}>Export ordini CSV</button>
         </div>
         <div className="mt-4 space-y-4">
           {reorderGroups.length ? reorderGroups.map((group) => {
@@ -423,7 +423,7 @@ export function DemoInventory({ state, setState, announce, fail }: Props) {
           <p className="mt-1 text-sm text-beauty-muted">Colonne supportate: nome, marca, categoria, quantita, unita, soglia_minima, quantita_obiettivo, costo_acquisto, prezzo_vendita, fornitore, scadenza, barcode.</p>
           <div className="mt-4 flex flex-wrap gap-2">
             <label className={`${secondaryButton} cursor-pointer`}>Scegli CSV prodotti<input className="sr-only" type="file" accept=".csv,text/csv" onChange={(e) => previewCsv(e.target.files?.[0])} /></label>
-            <button className={secondaryButton} type="button" onClick={() => downloadCsv("novabeauty-magazzino.csv", inventoryCsv(state.products.map(demoProductToInventory), state.suppliers.map(demoSupplierToInventory)))}>Export magazzino CSV</button>
+            <button className={secondaryButton} type="button" onClick={() => downloadCsv("beautysouls-magazzino.csv", inventoryCsv(state.products.map(demoProductToInventory), state.suppliers.map(demoSupplierToInventory)))}>Export magazzino CSV</button>
           </div>
           {csvPreview ? (
             <div className="mt-4 rounded-beauty bg-beauty-card p-4">

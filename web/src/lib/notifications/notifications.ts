@@ -48,24 +48,14 @@ export async function createNotification({
 export async function createWelcomeNotification(userId: string) {
   await createNotification({
     userId,
-    title: "Benvenuto su NovaBeauty.",
-    description: "Il tuo spazio e' pronto. Completa il profilo per iniziare il test reale.",
+    title: "Benvenuto su Beauty&Souls.",
+    description: "Il tuo spazio e' pronto. Completa il profilo della tua attivita' per iniziare.",
     type: "system",
     priority: "normal",
     action: routes.studioMioStudio
   });
 }
 
-export async function createLoginNotification(userId: string) {
-  await createNotification({
-    userId,
-    title: "Bentornato.",
-    description: "Accesso effettuato correttamente.",
-    type: "system",
-    priority: "low",
-    action: "/dashboard"
-  });
-}
 
 export async function createProfileCompletedNotification(userId: string) {
   await createNotification({

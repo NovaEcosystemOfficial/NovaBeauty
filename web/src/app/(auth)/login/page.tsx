@@ -10,6 +10,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { getReadableAuthError } from "@/lib/firebase/errors";
 import { routes } from "@/lib/constants/routes";
 import { isDemoModeEnabled } from "@/lib/demo/demo-data";
+import { safeNextPath } from "@/lib/utils/safe-next";
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -27,8 +28,7 @@ export default function LoginPage() {
     try {
       await login(email, password);
       const searchParams = new URLSearchParams(window.location.search);
-      const next = searchParams.get("next") || routes.dashboard;
-      router.replace(next.startsWith("/") ? next : routes.dashboard);
+      router.replace(safeNextPath(searchParams.get("next"), routes.dashboard));
     } catch (authError) {
       setError(getReadableAuthError(authError));
     } finally {
@@ -41,7 +41,7 @@ export default function LoginPage() {
       <div className="space-y-2">
         <h1 className="text-[32px] font-bold">Accedi</h1>
         <p className="text-[15px] text-beauty-muted">
-          Entra nel tuo spazio NovaBeauty per estetiste e centri estetici.
+          Entra nel tuo spazio Beauty&Souls per estetiste e centri estetici.
         </p>
       </div>
       <form className="space-y-4" onSubmit={handleSubmit}>

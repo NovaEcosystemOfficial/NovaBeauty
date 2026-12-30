@@ -678,7 +678,7 @@ export function ClientsManager({ androidChromeHidden = false }: { androidChromeH
   return (
     <div className={cn("space-y-5", androidChromeHidden && "android-manager-compact")}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-[14px] text-beauty-muted">Anagrafica completa salvata nel namespace NovaBeauty.</p>
+        <p className="text-[14px] text-beauty-muted">Anagrafica completa salvata nel namespace Beauty&Souls.</p>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <input
             ref={vcardInputRef}
@@ -843,7 +843,7 @@ export function ClientsManager({ androidChromeHidden = false }: { androidChromeH
               <FormField label="Email" name="email" type="email" value={form.email} onChange={(event) => updateField("email", event.target.value)} disabled={isSubmitting} />
               <FormField label="Data nascita" name="birthDate" type="date" value={form.birthDate} onChange={(event) => updateField("birthDate", event.target.value)} disabled={isSubmitting} />
             </div>
-            <p className="text-[13px] text-beauty-muted">Registra solo informazioni utili al trattamento e fornite dalla cliente. NovaBeauty non fornisce consigli medici.</p>
+            <p className="text-[13px] text-beauty-muted">Registra solo informazioni utili al trattamento e fornite dalla cliente. Beauty&Souls non fornisce consigli medici.</p>
             <div className="grid gap-4 md:grid-cols-2">
               <TextAreaField label="Allergie / sensibilità dichiarate" name="allergies" value={form.allergies} onChange={(event) => updateField("allergies", event.target.value)} placeholder="Es. profumi, adesivi, lattice" disabled={isSubmitting} />
               <TextAreaField label="Controindicazioni / attenzioni" name="contraindications" value={form.contraindications} onChange={(event) => updateField("contraindications", event.target.value)} placeholder="Es. evitare zona irritata, verificare prima" disabled={isSubmitting} />

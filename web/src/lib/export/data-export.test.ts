@@ -22,7 +22,7 @@ describe("data export", () => {
     );
 
     expect(payload).toEqual({
-      app: "NovaBeauty",
+      app: "Beauty&Souls",
       version: 1,
       exportedAt: "2026-12-28T12:00:00.000Z",
       collections: { clients: [{ id: "1", name: "Giulia" }] }

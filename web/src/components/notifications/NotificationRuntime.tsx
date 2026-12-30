@@ -56,7 +56,7 @@ export function NotificationRuntime() {
     });
 
     subscribeToForegroundMessages((payload) => {
-      const title = payload.notification?.title ?? payload.data?.title ?? "NovaBeauty";
+      const title = payload.notification?.title ?? payload.data?.title ?? "Beauty&Souls";
       const description = payload.notification?.body ?? payload.data?.description;
       playForegroundNotificationSound();
       showToast(description ? `${title}: ${description}` : title, "success");

@@ -91,7 +91,7 @@ export function InstallPrompt() {
           {showIosHint ? <Share className="size-5" aria-hidden="true" /> : <Download className="size-5" aria-hidden="true" />}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-bold text-beauty-text">Installa NovaBeauty</p>
+          <p className="text-[15px] font-bold text-beauty-text">Installa Beauty&Souls</p>
           <p className="mt-1 text-[12px] leading-5 text-beauty-muted">
             {showIosHint
               ? "Su iPhone usa Condividi e poi Aggiungi alla Home."

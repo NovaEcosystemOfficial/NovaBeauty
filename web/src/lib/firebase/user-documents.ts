@@ -1,11 +1,7 @@
 import type { User } from "firebase/auth";
-import { doc, serverTimestamp, setDoc } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "./client";
-
-type BootstrapWrite = {
-  path: string;
-  data: Record<string, unknown>;
-};
+import { missingBootstrapFields, novabeautyAppFlagUpdate } from "./bootstrap-logic";
 
 export class BootstrapWriteError extends Error {
   code: string;
@@ -24,27 +20,27 @@ export class BootstrapWriteError extends Error {
   }
 }
 
-export async function createUserBootstrapDocuments(user: User) {
+export type BootstrapOptions = {
+  /** Timestamp ISO del consenso privacy/termini dato in registrazione. */
+  legalConsentAcceptedAt?: string;
+};
+
+/**
+ * Bootstrap idempotente: sicuro da eseguire a ogni login.
+ * Crea i documenti mancanti e completa i campi assenti senza
+ * sovrascrivere dati, flag Nova Core o impostazioni esistenti.
+ * Serve anche agli account Auth preesistenti (es. creati da iOS o da
+ * un'altra app Nova) che entrano per la prima volta nella PWA.
+ */
+export async function createUserBootstrapDocuments(user: User, options: BootstrapOptions = {}) {
   const timestamp = serverTimestamp();
   const email = user.email ?? "";
   const displayName = user.displayName ?? "";
 
-  const writes: BootstrapWrite[] = [
-    {
-      path: `users/${user.uid}`,
-      data: {
-        email,
-        displayName,
-        apps: {
-          novabeauty: true
-        },
-        createdAt: timestamp,
-        updatedAt: timestamp
-      }
-    },
+  const documents: Array<{ path: string; defaults: Record<string, unknown> }> = [
     {
       path: `novabeautyUsers/${user.uid}`,
-      data: {
+      defaults: {
         ownerId: user.uid,
         email,
         displayName,
@@ -55,12 +51,12 @@ export async function createUserBootstrapDocuments(user: User) {
     },
     {
       path: `novabeautyUsers/${user.uid}/profile/main`,
-      data: {
+      defaults: {
         ownerId: user.uid,
         syncId: user.uid,
         email,
         displayName,
-        businessName: displayName || "NovaBeauty",
+        businessName: displayName || "Beauty&Souls",
         phone: "",
         address: "",
         openingHours: "",
@@ -74,7 +70,7 @@ export async function createUserBootstrapDocuments(user: User) {
     },
     {
       path: `novabeautyUsers/${user.uid}/settings/main`,
-      data: {
+      defaults: {
         ownerId: user.uid,
         email,
         displayName,
@@ -83,16 +79,51 @@ export async function createUserBootstrapDocuments(user: User) {
         currency: "EUR",
         createdAt: timestamp,
         updatedAt: timestamp,
-        onboardingCompleted: false
+        onboardingCompleted: false,
+        ...(options.legalConsentAcceptedAt
+          ? {
+              legalConsentAcceptedAt: options.legalConsentAcceptedAt,
+              legalConsentVersion: "2026-12-30"
+            }
+          : {})
       }
     }
   ];
 
-  for (const write of writes) {
+  // Documento Nova Core users/{uid}: completa i campi base mancanti e
+  // attiva solo il flag novabeauty, preservando gli altri flag apps.
+  const corePath = `users/${user.uid}`;
+  try {
+    const coreRef = doc(db, corePath);
+    const coreSnapshot = await getDoc(coreRef);
+    const coreExisting = coreSnapshot.exists() ? coreSnapshot.data() : null;
+    const coreMissing = missingBootstrapFields(coreExisting, {
+      email,
+      displayName,
+      createdAt: timestamp
+    });
+    const flagUpdate = novabeautyAppFlagUpdate(coreExisting);
+    const coreUpdate = { ...coreMissing, ...(flagUpdate ?? {}) };
+
+    if (Object.keys(coreUpdate).length > 0) {
+      await setDoc(coreRef, { ...coreUpdate, updatedAt: timestamp }, { merge: true });
+    }
+  } catch (error) {
+    throw new BootstrapWriteError(corePath, error);
+  }
+
+  for (const document of documents) {
     try {
-      await setDoc(doc(db, write.path), write.data, { merge: true });
+      const ref = doc(db, document.path);
+      const snapshot = await getDoc(ref);
+      const existing = snapshot.exists() ? snapshot.data() : null;
+      const missing = missingBootstrapFields(existing, document.defaults);
+
+      if (Object.keys(missing).length > 0) {
+        await setDoc(ref, missing, { merge: true });
+      }
     } catch (error) {
-      throw new BootstrapWriteError(write.path, error);
+      throw new BootstrapWriteError(document.path, error);
     }
   }
 }

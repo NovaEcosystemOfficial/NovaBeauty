@@ -245,6 +245,6 @@ export function useDashboardData() {
     setupActions,
     nextAppointment,
     ownerName: data.profile?.ownerName || data.profile?.displayName || user?.displayName || "",
-    businessName: data.profile?.businessName || "NovaBeauty"
+    businessName: data.profile?.businessName || "Beauty&Souls"
   };
 }

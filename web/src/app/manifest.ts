@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "NovaBeauty",
-    short_name: "NovaBeauty",
+    name: "Beauty&Souls",
+    short_name: "Beauty&Souls",
     description: "Gestionale PWA per estetiste e centri estetici: agenda, clienti, trattamenti, pacchetti e magazzino.",
     id: "/",
     start_url: "/",

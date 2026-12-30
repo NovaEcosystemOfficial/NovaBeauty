@@ -17,6 +17,7 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [legalConsent, setLegalConsent] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -24,7 +25,7 @@ export default function RegisterPage() {
     setIsSubmitting(true);
 
     try {
-      await register(email, password);
+      await register(email, password, legalConsent);
       router.replace(routes.dashboard);
     } catch (authError) {
       setError(getReadableAuthError(authError));
@@ -38,7 +39,7 @@ export default function RegisterPage() {
       <div className="space-y-2">
         <h1 className="text-[32px] font-bold">Registrati</h1>
         <p className="text-[15px] text-beauty-muted">
-          Crea il tuo account e prepara il profilo attivita&apos;.
+          Crea il tuo account Beauty&amp;Souls e prepara il profilo attivita&apos;.
         </p>
       </div>
       <form className="space-y-4" onSubmit={handleSubmit}>
@@ -61,6 +62,26 @@ export default function RegisterPage() {
           onChange={(event) => setPassword(event.target.value)}
           required
         />
+        <label className="flex items-start gap-3 text-[13px] leading-5 text-beauty-muted">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-5 shrink-0 accent-beauty-primary"
+            checked={legalConsent}
+            onChange={(event) => setLegalConsent(event.target.checked)}
+            required
+          />
+          <span>
+            Ho letto e accetto l&apos;
+            <Link className="font-semibold text-beauty-primary" href={routes.privacy} target="_blank">
+              informativa privacy
+            </Link>{" "}
+            e i{" "}
+            <Link className="font-semibold text-beauty-primary" href={routes.termini} target="_blank">
+              termini di servizio
+            </Link>
+            , incluse le regole su allergie, controindicazioni e fotografie del diario.
+          </span>
+        </label>
         {error ? <ErrorMessage message={error} /> : null}
         <PrimaryButton type="submit" className="w-full" disabled={isSubmitting}>
           {isSubmitting ? "Creazione in corso..." : "Crea account"}

@@ -27,6 +27,7 @@ import { SecondaryButton } from "@/components/ui/SecondaryButton";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SuccessMessage } from "@/components/ui/SuccessMessage";
 import { TextAreaField } from "@/components/ui/TextAreaField";
+import { localDateKey } from "@/lib/utils/local-date";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { db } from "@/lib/firebase/client";
@@ -65,7 +66,7 @@ const emptyForm: AppointmentFormState = {
   clientId: "",
   serviceId: "",
   serviceName: "",
-  date: new Date().toISOString().slice(0, 10),
+  date: localDateKey(new Date()),
   startTime: "09:00",
   durationMinutes: "60",
   price: "0",
@@ -103,7 +104,7 @@ function appointmentToForm(appointment: AppointmentItem): AppointmentFormState {
     clientId: appointment.clientId,
     serviceId: appointment.serviceId ?? "",
     serviceName: appointment.serviceName,
-    date: appointment.date.toDate().toISOString().slice(0, 10),
+    date: localDateKey(appointment.date.toDate()),
     startTime: appointment.startTime,
     durationMinutes: String(appointment.durationMinutes),
     price: String(appointment.price),
@@ -209,7 +210,7 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
       findAppointmentConflict(
         relevant.map((appointment) => ({
           id: appointment.id,
-          date: appointment.date.toDate().toISOString().slice(0, 10),
+          date: localDateKey(appointment.date.toDate()),
           time: appointment.startTime,
           durationMinutes: appointment.durationMinutes + (appointment.locationType === "domicilio" ? appointment.travelBufferMinutes ?? 0 : 0),
           status: appointment.status

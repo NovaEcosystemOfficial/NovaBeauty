@@ -29,7 +29,7 @@ import {
   whatsappReminderUrl
 } from "./demo-data";
 
-describe("demo NovaBeauty", () => {
+describe("demo Beauty&Souls", () => {
   it("crea dati locali coerenti e calcola statistiche utili", () => {
     const state = createDemoState(new Date("2026-12-29T12:00:00"));
     const stats = calculateDemoStats(state, "2026-12-29");

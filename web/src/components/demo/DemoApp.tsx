@@ -805,7 +805,7 @@ export function DemoApp() {
           <form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={completeOnboarding}>
             {businessSetupFields()}
             <button className={`${primaryButton} sm:col-span-2`} type="submit">
-              Inizia a usare NovaBeauty demo
+              Inizia a usare Beauty&Souls demo
             </button>
           </form>
         </section>
@@ -966,8 +966,8 @@ export function DemoApp() {
               <h2 className="text-xl font-bold">{editingAppointmentId ? "Sposta / modifica appuntamento" : "Nuovo appuntamento"}</h2>
               <p className="mt-1 text-sm text-beauty-muted">
                 {state.business.mode === "Centro estetico"
-                  ? "NovaBeauty controlla cabina, operatrice, durata e conflitti prima di salvare."
-                  : "NovaBeauty controlla durata, luogo e tempo di spostamento prima di salvare."}
+                  ? "Beauty&Souls controlla cabina, operatrice, durata e conflitti prima di salvare."
+                  : "Beauty&Souls controlla durata, luogo e tempo di spostamento prima di salvare."}
               </p>
             </div>
             <Field label="Cliente">
@@ -1069,7 +1069,7 @@ export function DemoApp() {
             <div className="sm:col-span-2">
               <h2 className="text-xl font-bold">{editingClientId ? "Modifica scheda cliente" : "Nuova cliente"}</h2>
               <p className="mt-1 text-sm text-beauty-muted">
-                Registra solo informazioni utili al trattamento e fornite dalla cliente. NovaBeauty non fornisce consigli medici: in caso di dubbi, sospendi e invita la cliente a rivolgersi a un professionista sanitario.
+                Registra solo informazioni utili al trattamento e fornite dalla cliente. Beauty&Souls non fornisce consigli medici: in caso di dubbi, sospendi e invita la cliente a rivolgersi a un professionista sanitario.
               </p>
             </div>
             <Field label="Nome e cognome"><input className={inputClass} value={clientName} onChange={(event) => setClientName(event.target.value)} autoComplete="name" required /></Field>
@@ -1089,7 +1089,7 @@ export function DemoApp() {
           <form className={`${cardClass} grid gap-4 sm:grid-cols-2`} onSubmit={addPackage}>
             <div className="sm:col-span-2">
               <h2 className="text-xl font-bold">Nuovo pacchetto trattamenti</h2>
-              <p className="mt-1 text-sm text-beauty-muted">Collega il pacchetto agli appuntamenti: al completamento NovaBeauty scala una seduta e i prodotti, senza doppio conteggio.</p>
+              <p className="mt-1 text-sm text-beauty-muted">Collega il pacchetto agli appuntamenti: al completamento Beauty&Souls scala una seduta e i prodotti, senza doppio conteggio.</p>
             </div>
             <Field label="Cliente">
               <select className={inputClass} value={packageClient} onChange={(event) => setPackageClient(event.target.value)} required>

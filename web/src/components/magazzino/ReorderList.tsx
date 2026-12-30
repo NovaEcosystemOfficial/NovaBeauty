@@ -65,7 +65,7 @@ export function ReorderList() {
     return buildReorderGroups(
       products.map((product) => ({ ...product, supplierName: product.supplierNameSnapshot ?? null })),
       suppliers,
-      user?.displayName || "NovaBeauty",
+      user?.displayName || "Beauty&Souls",
       parsedOverrides
     );
   }, [overrides, products, suppliers, user?.displayName]);
@@ -74,7 +74,7 @@ export function ReorderList() {
     const url = URL.createObjectURL(new Blob([reorderCsv(groups)], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = "novabeauty-ordini.csv";
+    link.download = "beautysouls-ordini.csv";
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -101,7 +101,7 @@ export function ReorderList() {
               ? `https://wa.me/${whatsappDigits.startsWith("39") ? whatsappDigits : `39${whatsappDigits}`}?text=${encodeURIComponent(group.message)}`
               : null;
             const email = group.supplier.email
-              ? `mailto:${group.supplier.email}?subject=${encodeURIComponent("Ordine NovaBeauty")}&body=${encodeURIComponent(group.message)}`
+              ? `mailto:${group.supplier.email}?subject=${encodeURIComponent("Ordine Beauty&Souls")}&body=${encodeURIComponent(group.message)}`
               : null;
             return (
               <Card key={group.supplier.id} className="space-y-4 p-4">

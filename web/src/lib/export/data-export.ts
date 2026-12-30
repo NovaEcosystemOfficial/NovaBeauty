@@ -34,7 +34,7 @@ export function buildBackupPayload(
   exportedAt = new Date()
 ): { app: string; version: number; exportedAt: string; collections: Record<string, unknown> } {
   return {
-    app: "NovaBeauty",
+    app: "Beauty&Souls",
     version: 1,
     exportedAt: exportedAt.toISOString(),
     collections: Object.fromEntries(

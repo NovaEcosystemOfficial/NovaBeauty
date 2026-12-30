@@ -20,7 +20,7 @@ export function getReadableAuthError(error: unknown) {
   console.error("Firebase auth flow failed", error);
 
   if (error instanceof BootstrapWriteError) {
-    return "Account creato, ma non siamo riusciti a preparare lo spazio NovaBeauty. Riprova tra poco o contatta il supporto.";
+    return "Account creato, ma non siamo riusciti a preparare lo spazio Beauty&Souls. Riprova tra poco o contatta il supporto.";
   }
 
   if (error instanceof FirebaseError) {

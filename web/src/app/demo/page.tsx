@@ -6,7 +6,7 @@ import { routes } from "@/lib/constants/routes";
 
 export const metadata: Metadata = {
   title: "Demo per estetiste e centri estetici",
-  description: "Prova NovaBeauty in Preview: agenda, schede clienti, trattamenti, pacchetti, richiami e magazzino per estetiste e centri estetici."
+  description: "Prova Beauty&Souls in Preview: agenda, schede clienti, trattamenti, pacchetti, richiami e magazzino per estetiste e centri estetici."
 };
 
 export default function DemoPage() {

@@ -1,8 +1,30 @@
-# NovaBeauty PWA — stato e piano commerciale
+# Beauty&Souls PWA — stato e piano commerciale
 
-Aggiornato: 29 dicembre 2026
+Aggiornato: 30 dicembre 2026
 Branch locale di lavoro: `feature/novabeauty-pwa`
 Ambito: solo `web/`. App iOS SwiftUI e Android non sono oggetto di questo piano.
+
+## V1 stretta approvata (30 dicembre 2026)
+
+Fabio ha approvato la **v1 stretta**: titolare/estetista indipendente che usa la PWA da sola, collegata al Firebase della PWA live. Pacchetti reali subito dopo la v1; dipendenti con account propri, sincronizzazione desktop, prenotazione pubblica, promemoria automatici e Stripe fuori dalla v1.
+
+Chiuso nel codice sul branch (da collaudare live, non ancora in produzione):
+
+- Bootstrap idempotente a registrazione e a ogni login: crea/completa `users/{uid}` (solo flag `apps.novabeauty`, altri flag Nova Core preservati) e `novabeautyUsers/{uid}` con profilo/settings, senza sovrascrivere dati esistenti. Copre gli account Auth preesistenti.
+- Pagine pubbliche `/privacy` e `/termini` in italiano, con sezione esplicita su allergie/controindicazioni/foto diario (minimizzazione, consenso della cliente a carico della titolare, nessun consiglio medico) e contatto `fabiodigitalstudio.dev@gmail.com`. **Dati legali mancanti da confermare prima del lancio pubblico**: ragione sociale/nome del titolare del trattamento, P.IVA, sede e responsabile privacy/DPO se applicabile. I testi sono prudenti ma non sostituiscono una revisione legale.
+- Consenso obbligatorio non preselezionato in registrazione, con link a privacy/termini e registrazione di data/versione del consenso in `settings/main`.
+- Cancellazione account da Impostazioni: conferma forte (scrivere ELIMINA) + reautenticazione password; elimina foto Storage del diario, documenti `novabeautyUsers/{uid}` e sottocollezioni note (incluso diario per cliente), rimuove solo il flag `apps.novabeauty` da `users/{uid}` e infine elimina l'account Auth. Se un passaggio fallisce, l'account Auth non viene eliminato e l'errore dichiara la cancellazione incompleta: l'operazione e' riprovabile.
+- Fuori perimetro non raggiungibile dalla UI v1: pannello prenotazione pubblica rimosso dalle Impostazioni; voci Operatori/Abbonamento rimosse dall'hub Studio; pagine `/studio/operatori` e `/studio/abbonamento` mostrano solo un avviso "in arrivo" (il trial Premium non e' piu' attivabile dal client). Il codice backend/manager resta nel repository, non eliminato.
+- Nome pubblico **Beauty&Souls** in tutta la UI visibile (login, manifest/metadata, notifiche, demo, nomi file esportati). Restano invariati nomi tecnici: namespace Firestore `novabeautyUsers`, path Storage `apps/novabeauty/...`, package e chiavi localStorage.
+- Fix minori: parametro `next` post-login sanitizzato (niente `//host` esterni); rimossa la notifica "Bentornato" a ogni login; date agenda in timezone locale invece di `toISOString()` UTC.
+
+Resta da collaudare live prima di account veri (nessuna di queste verifiche e' stata eseguita in questa sessione):
+
+1. Regole Firestore/Storage **live** in console Firebase: copiarle, confrontarle col repo, non deployare le regole del repo cosi' come sono sul progetto condiviso Nova (rischio namespace altre app e backup iOS). Verificare isolamento con due account nostri.
+2. Collaudo end-to-end sul Firebase della PWA: registrazione con consenso, login di account preesistente senza bootstrap, agenda/clienti/servizi/magazzino/statistiche/export, completamento con scarico magazzino, cancellazione account completa.
+3. Indici Firestore richiesti dalle query (es. servizi `category`+`name`, appuntamenti per data) da verificare/creare in console.
+4. Dati legali del titolare e revisione privacy/termini prima del lancio pubblico.
+5. Decisione su verifica email in registrazione (oggi assente nella PWA).
 
 ## Posizionamento di lancio
 

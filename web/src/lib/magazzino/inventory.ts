@@ -176,7 +176,7 @@ export function suggestedReorderQuantity(product: InventoryProduct) {
 export function buildReorderGroups(
   products: InventoryProduct[],
   suppliers: InventorySupplier[],
-  businessName = "NovaBeauty",
+  businessName = "Beauty&Souls",
   overrides: Record<string, number> = {}
 ): ReorderGroup[] {
   const supplierById = new Map(suppliers.map((supplier) => [supplier.id, supplier]));

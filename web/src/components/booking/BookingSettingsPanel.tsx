@@ -92,7 +92,7 @@ export function BookingSettingsPanel() {
         doc(db, `publicSalons/${normalizedSlug}`),
         {
           ownerId: user.uid,
-          businessName: profile?.businessName || "NovaBeauty",
+          businessName: profile?.businessName || "Beauty&Souls",
           description: profile?.description || "",
           phone: profile?.phone || "",
           enabled,

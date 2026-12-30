@@ -10,9 +10,9 @@ export function AuthShell({ children }: AuthShellProps) {
       <section className="w-full max-w-sm space-y-8">
         <div className="space-y-2 text-center">
           <div className="mx-auto grid size-20 place-items-center rounded-beauty-lg bg-beauty-card shadow-beauty">
-            <span className="text-3xl font-bold text-beauty-primary">N</span>
+            <span className="text-3xl font-bold text-beauty-primary">B</span>
           </div>
-          <p className="text-[24px] font-bold">NovaBeauty</p>
+          <p className="text-[24px] font-bold">Beauty&Souls</p>
         </div>
         {children}
       </section>

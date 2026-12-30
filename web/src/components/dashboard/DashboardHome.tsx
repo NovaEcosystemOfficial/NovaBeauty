@@ -120,7 +120,7 @@ export function DashboardHome() {
     state.profile?.businessName && state.profile?.ownerName && state.profile?.email && state.profile?.phone
   );
 
-  const profileTitle = state.profile?.businessName || "Benvenuto in NovaBeauty.";
+  const profileTitle = state.profile?.businessName || "Benvenuto in Beauty&Souls.";
   const ownerName = state.profile?.ownerName || state.profile?.displayName || user?.displayName || "";
   const greeting = profileComplete
     ? ownerName
@@ -374,7 +374,7 @@ export function DashboardHome() {
             N
           </div>
           <div className="min-w-0">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-beauty-muted">NovaBeauty</p>
+            <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-beauty-muted">Beauty&Souls</p>
             {loadingSections.profile ? (
               <Skeleton className="mt-2 h-5 w-40" />
             ) : (

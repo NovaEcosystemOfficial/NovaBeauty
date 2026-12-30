@@ -11,13 +11,13 @@ import {
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { auth } from "@/lib/firebase/client";
 import { createUserBootstrapDocuments } from "@/lib/firebase/user-documents";
-import { createLoginNotification, createWelcomeNotification } from "@/lib/notifications/notifications";
+import { createWelcomeNotification } from "@/lib/notifications/notifications";
 
 type AuthContextValue = {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string) => Promise<void>;
+  register: (email: string, password: string, legalConsentAccepted: boolean) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   logout: () => Promise<void>;
 };
@@ -47,13 +47,18 @@ export function AuthProvider({ children }: AuthProviderProps) {
       loading,
       async login(email, password) {
         const credential = await signInWithEmailAndPassword(auth, email, password);
-        createLoginNotification(credential.user.uid).catch((error) => {
-          console.error("Login notification failed", error);
-        });
-      },
-      async register(email, password) {
-        const credential = await createUserWithEmailAndPassword(auth, email, password);
+        // Bootstrap idempotente: crea lo spazio Beauty&Souls anche per
+        // account Auth preesistenti, senza sovrascrivere dati esistenti.
         await createUserBootstrapDocuments(credential.user);
+      },
+      async register(email, password, legalConsentAccepted) {
+        if (!legalConsentAccepted) {
+          throw new Error("Per registrarti devi accettare privacy e termini.");
+        }
+        const credential = await createUserWithEmailAndPassword(auth, email, password);
+        await createUserBootstrapDocuments(credential.user, {
+          legalConsentAcceptedAt: new Date().toISOString()
+        });
         createWelcomeNotification(credential.user.uid).catch((error) => {
           console.error("Welcome notification failed", error);
         });

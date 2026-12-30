@@ -270,7 +270,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const title = "NovaBeauty";
+    const title = "Beauty&Souls";
     const description = "Le notifiche push sono configurate correttamente.";
     const action = "/notifications";
 

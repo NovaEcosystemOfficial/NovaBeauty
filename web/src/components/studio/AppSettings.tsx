@@ -6,7 +6,7 @@ import { Bell, ChevronRight } from "lucide-react";
 import { SubpageHeader } from "@/components/layout/SubpageHeader";
 import { Card } from "@/components/ui/Card";
 import { DataExportPanel } from "@/components/studio/DataExportPanel";
-import { BookingSettingsPanel } from "@/components/booking/BookingSettingsPanel";
+import { DeleteAccountPanel } from "@/components/studio/DeleteAccountPanel";
 import { hasFirebaseVapidKey, isMessagingAvailable } from "@/lib/firebase/messaging";
 import { routes } from "@/lib/constants/routes";
 import { getAppPreferences, saveAppPreferences, type AppPreferences } from "@/lib/utils/app-preferences";
@@ -73,7 +73,7 @@ export function AppSettings() {
           <div className="flex items-center justify-between gap-3 px-4 py-3">
             <div>
               <p className="text-[15px] font-semibold text-beauty-text">Versione</p>
-              <p className="text-[13px] text-beauty-muted">NovaBeauty PWA {appVersion}</p>
+              <p className="text-[13px] text-beauty-muted">Beauty&amp;Souls PWA {appVersion}</p>
             </div>
           </div>
           <label className="flex items-center justify-between gap-3 px-4 py-3">
@@ -114,8 +114,12 @@ export function AppSettings() {
             <ChevronRight className="size-4 shrink-0 text-beauty-subtle" aria-hidden="true" />
           </Card>
         </Link>
-        <BookingSettingsPanel />
         <DataExportPanel />
+        <Card className="flex flex-wrap gap-4 p-4 text-[13px] font-semibold text-beauty-primary">
+          <Link href={routes.privacy}>Informativa privacy</Link>
+          <Link href={routes.termini}>Termini di servizio</Link>
+        </Card>
+        <DeleteAccountPanel />
       </section>
     </div>
   );

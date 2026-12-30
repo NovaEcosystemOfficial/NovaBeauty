@@ -10,7 +10,7 @@ export function StudioHome() {
 
   return (
     <div className="space-y-5">
-      <TopHeader title="Studio" subtitle="Gestisci attività, strumenti e preferenze NovaBeauty." />
+      <TopHeader title="Studio" subtitle="Gestisci attività, strumenti e preferenze Beauty&Souls." />
 
       <div className="grid gap-3">
         {studioHubActiveSections.map((section) => (

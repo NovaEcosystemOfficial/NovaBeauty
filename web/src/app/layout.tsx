@@ -4,15 +4,15 @@ import { Providers } from "./providers";
 
 export const metadata: Metadata = {
   title: {
-    default: "NovaBeauty",
-    template: "%s | NovaBeauty"
+    default: "Beauty&Souls",
+    template: "%s | Beauty&Souls"
   },
-  description: "NovaBeauty: gestionale PWA per estetiste e centri estetici. Agenda, clienti, trattamenti, pacchetti e magazzino.",
-  applicationName: "NovaBeauty",
+  description: "Beauty&Souls: gestionale PWA per estetiste e centri estetici. Agenda, clienti, trattamenti, pacchetti e magazzino.",
+  applicationName: "Beauty&Souls",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "NovaBeauty"
+    title: "Beauty&Souls"
   },
   icons: {
     icon: [

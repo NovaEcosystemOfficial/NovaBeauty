@@ -183,7 +183,7 @@ export function ProfileForm() {
         <div>
           <h2 className="text-[20px] font-semibold">Dati attivita&apos;</h2>
           <p className="mt-1 text-[14px] text-beauty-muted">
-            Queste informazioni personalizzano NovaBeauty e restano nel namespace della tua app.
+            Queste informazioni personalizzano Beauty&Souls e restano nel namespace della tua app.
           </p>
         </div>
 

@@ -1,5 +1,5 @@
 /**
- * Fondazioni commerciali NovaBeauty.
+ * Fondazioni commerciali Beauty&Souls.
  *
  * Queste funzioni preparano booking pubblico, promemoria, operatori e
  * abbonamenti senza attivare flussi che richiedono nuove regole Firebase,

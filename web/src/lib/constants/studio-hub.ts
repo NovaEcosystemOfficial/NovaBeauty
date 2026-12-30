@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { BarChart3, Bell, Boxes, Crown, Download, Settings2, Store, Users } from "lucide-react";
+import { BarChart3, Bell, Boxes, Download, Settings2, Store } from "lucide-react";
 import { routes } from "@/lib/constants/routes";
 
 export type StudioHubSectionTone = "primary" | "gold" | "mint" | "lavender";
@@ -55,22 +55,6 @@ export const studioHubActiveSections: StudioHubSection[] = [
     tone: "mint"
   },
   {
-    id: "operatori",
-    title: "Operatori",
-    description: "Team, inviti, ruoli e permessi.",
-    href: routes.studioOperatori,
-    icon: Users,
-    tone: "lavender"
-  },
-  {
-    id: "abbonamento",
-    title: "Abbonamento",
-    description: "Piano Free, prova Premium e stato.",
-    href: routes.studioAbbonamento,
-    icon: Crown,
-    tone: "gold"
-  },
-  {
     id: "impostazioni",
     title: "Impostazioni",
     description: "Preferenze dell'app e configurazione.",
@@ -88,6 +72,24 @@ export type StudioHubFutureSection = {
 };
 
 export const studioHubFutureSections: StudioHubFutureSection[] = [
+  {
+    id: "operatori",
+    title: "Operatori e dipendenti",
+    description: "Account propri per il team: in arrivo dopo la v1.",
+    enabled: false
+  },
+  {
+    id: "abbonamento",
+    title: "Abbonamento",
+    description: "Piani e pagamenti: in arrivo, nessuna attivazione nella v1.",
+    enabled: false
+  },
+  {
+    id: "prenotazione-pubblica",
+    title: "Prenotazione pubblica",
+    description: "Pagina di prenotazione per le clienti: in arrivo dopo la v1.",
+    enabled: false
+  },
   {
     id: "integrazioni",
     title: "Integrazioni",

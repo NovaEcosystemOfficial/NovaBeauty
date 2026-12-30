@@ -135,7 +135,7 @@ function IntroVisual({ step }: { step: number }) {
         </div>
       </div>
       <div className="absolute -bottom-1 right-0 w-[72%] rounded-[24px] bg-[#173f35] p-4 text-white shadow-[0_18px_40px_rgba(23,63,53,0.32)] ring-4 ring-[#fff8ec]">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#f4d58a]">NovaBeauty · 15:55</p>
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#f4d58a]">Beauty&Souls · 15:55</p>
         <p className="mt-1 font-bold">Tra 5 minuti: unghie</p>
         <p className="text-sm text-white/75">Alessia · 16:00 · Cabina 4</p>
       </div>
@@ -169,7 +169,7 @@ export function DemoIntro({ onComplete }: { onComplete: () => void }) {
     <section
       className="relative mt-6 overflow-hidden rounded-[36px] border border-[#e8d9bd] bg-[#fff8ec] px-5 py-6 text-[#173f35] shadow-[0_24px_70px_rgba(23,63,53,0.14)] motion-reduce:transition-none sm:px-8 sm:py-8"
       aria-labelledby="demo-intro-title"
-      aria-roledescription="Introduzione NovaBeauty"
+      aria-roledescription="Introduzione Beauty&Souls"
       onKeyDown={(event) => {
         if (event.key === "ArrowRight") continueIntro();
         if (event.key === "ArrowLeft") goTo(step - 1);
@@ -272,7 +272,7 @@ export function DemoRoleWizard({
   const [inviteCopied, setInviteCopied] = useState(false);
 
   async function copyInvite() {
-    const text = "Invito demo NovaBeauty per una dipendente · codice DEMO-DIPENDENTE · link demo non attivo";
+    const text = "Invito demo Beauty&Souls per una dipendente · codice DEMO-DIPENDENTE · link demo non attivo";
     try {
       await navigator.clipboard.writeText(text);
       setInviteCopied(true);
@@ -284,7 +284,7 @@ export function DemoRoleWizard({
   return (
     <section className={`${cardClass} mt-6`} aria-labelledby="role-wizard-title">
       <p className="text-sm font-semibold uppercase tracking-[0.16em] text-beauty-primary">
-        NovaBeauty · prototipo locale
+        Beauty&Souls · prototipo locale
       </p>
       <h2 id="role-wizard-title" className="mt-2 text-2xl font-bold sm:text-3xl">
         Come lavori?
@@ -369,7 +369,7 @@ export function DemoRoleWizard({
             <div className="mt-4 rounded-beauty border border-dashed border-beauty-border bg-beauty-surface px-4 py-3">
               <p className="text-sm text-beauty-muted">Codice invito demo</p>
               <p className="mt-1 break-all font-mono font-bold">DEMO-DIPENDENTE</p>
-              <p className="mt-1 break-all text-sm text-beauty-muted">Link demo non attivo: novabeauty.example/invito/dipendente</p>
+              <p className="mt-1 break-all text-sm text-beauty-muted">Link demo non attivo: beautysouls.example/invito/dipendente</p>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" className={secondaryButton} onClick={copyInvite}>
@@ -606,7 +606,7 @@ export function DemoEmployeeView({
       {notificationVisible && nextAppointment && nextClient && nextService && nextNotification ? (
         <div className="mx-auto max-w-md rounded-[28px] border border-beauty-border bg-beauty-text p-3 text-white shadow-beauty-soft" role="status" aria-label="Simulazione notifica demo">
           <div className="rounded-[22px] bg-white/15 p-4 backdrop-blur">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em]">NovaBeauty · demo · {nextNotification.notifyTime}</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em]">Beauty&Souls · demo · {nextNotification.notifyTime}</p>
             <p className="mt-2 font-bold">Tra 5 minuti: {nextService.name}</p>
             <p className="mt-1 text-sm text-white/85">
               {nextClient.name} · {nextAppointment.time} · {nextAppointment.room || "Cabina da assegnare"}
