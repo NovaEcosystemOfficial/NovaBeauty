@@ -16,7 +16,8 @@ import {
   productsPath,
   servicesPath,
   stockMovementsPath,
-  suppliersPath
+  suppliersPath,
+  treatmentPackagesPath
 } from "@/lib/firebase/paths";
 import { buildBackupPayload, recordsToCsv } from "@/lib/export/data-export";
 
@@ -31,7 +32,8 @@ const exportCollections: ExportCollection[] = [
   { key: "appointments", path: appointmentsPath },
   { key: "products", path: productsPath },
   { key: "suppliers", path: suppliersPath },
-  { key: "stockMovements", path: stockMovementsPath }
+  { key: "stockMovements", path: stockMovementsPath },
+  { key: "treatmentPackages", path: treatmentPackagesPath }
 ];
 
 function downloadFile(fileName: string, content: string, type: string) {

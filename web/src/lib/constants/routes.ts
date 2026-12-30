@@ -23,6 +23,8 @@ export const routes = {
   studioMagazzinoFornitori: "/studio/magazzino/fornitori",
   studioMagazzinoDaOrdinare: "/studio/magazzino/da-ordinare",
   studioMagazzinoMovimenti: "/studio/magazzino/movimenti",
+  studioPacchetti: "/studio/pacchetti",
+  studioPacchettiForClient: (clientId: string) => `/studio/pacchetti?clientId=${clientId}`,
   studioSettings: "/studio/settings",
   studioOperatori: "/studio/operatori",
   studioAbbonamento: "/studio/abbonamento",

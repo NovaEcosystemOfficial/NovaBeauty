@@ -3,7 +3,7 @@
 import { deleteDoc, doc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Calendar, Contact, Edit3, NotebookText, Plus, Trash2 } from "lucide-react";
+import { Calendar, Contact, Edit3, NotebookText, Plus, TicketPercent, Trash2 } from "lucide-react";
 import { DiarioEntryPreview } from "@/components/clients/DiarioEntryPreview";
 import { getClientFullName, useClient } from "@/components/clients/useClient";
 import { useClientDiario } from "@/components/clients/useClientDiario";
@@ -131,7 +131,7 @@ export function ClientSheetView({ clientId }: ClientSheetViewProps) {
         </div>
       </Card>
 
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         <SecondaryButton type="button" onClick={() => router.push(routes.clientDiario(clientId))} className="h-11 w-full px-3">
           <NotebookText className="size-4" aria-hidden="true" />
           Apri diario
@@ -139,6 +139,10 @@ export function ClientSheetView({ clientId }: ClientSheetViewProps) {
         <SecondaryButton type="button" onClick={() => router.push(routes.appointmentsForClient(clientId))} className="h-11 w-full px-3">
           <Calendar className="size-4" aria-hidden="true" />
           Appuntamenti
+        </SecondaryButton>
+        <SecondaryButton type="button" onClick={() => router.push(routes.studioPacchettiForClient(clientId))} className="h-11 w-full px-3">
+          <TicketPercent className="size-4" aria-hidden="true" />
+          Pacchetti
         </SecondaryButton>
         <PrimaryButton type="button" onClick={() => router.push(routes.clientDiarioNew(clientId))} className="h-11 w-full px-3">
           <Plus className="size-4" aria-hidden="true" />

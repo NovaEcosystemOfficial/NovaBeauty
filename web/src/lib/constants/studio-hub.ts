@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { BarChart3, Bell, Boxes, Download, Settings2, Store } from "lucide-react";
+import { BarChart3, Bell, Boxes, Download, Settings2, Store, TicketPercent } from "lucide-react";
 import { routes } from "@/lib/constants/routes";
 
 export type StudioHubSectionTone = "primary" | "gold" | "mint" | "lavender";
@@ -37,6 +37,14 @@ export const studioHubActiveSections: StudioHubSection[] = [
     href: routes.studioMagazzino,
     icon: Boxes,
     tone: "mint"
+  },
+  {
+    id: "pacchetti",
+    title: "Pacchetti sedute",
+    description: "Sedute residue, scadenze e valore dei pacchetti clienti.",
+    href: routes.studioPacchetti,
+    icon: TicketPercent,
+    tone: "primary"
   },
   {
     id: "statistiche",

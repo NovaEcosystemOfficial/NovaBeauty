@@ -265,3 +265,11 @@ html[data-reduce-motion="true"] *::after {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* Mobile polish: prevent horizontal squeeze/cut cards on phone widths. */
+html, body { max-width: 100%; overflow-x: hidden; }
+img, video, canvas, svg { max-width: 100%; }
+@media (max-width: 640px) {
+  input, select, textarea { font-size: 16px; }
+  input, select { min-height: 48px; }
+}

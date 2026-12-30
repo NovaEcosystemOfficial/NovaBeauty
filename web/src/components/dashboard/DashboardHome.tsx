@@ -13,13 +13,24 @@ import {
   where
 } from "firebase/firestore";
 import { useEffect, useMemo, useState } from "react";
+import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { routes } from "@/lib/constants/routes";
 import { db } from "@/lib/firebase/client";
-import { appointmentsPath, clientsPath, profilePath, servicesPath } from "@/lib/firebase/paths";
+import { appointmentsPath, clientsPath, profilePath, servicesPath, treatmentPackagesPath } from "@/lib/firebase/paths";
 import { localDateKey } from "@/lib/utils/local-date";
-import type { AppointmentDocument, ClientDocument, ProfileDocument } from "@/types/firestore";
+import {
+  packageRemainingSessions,
+  packageStatus,
+  summarizeTreatmentPackages
+} from "@/lib/packages/treatment-packages";
+import type {
+  AppointmentDocument,
+  ClientDocument,
+  ProfileDocument,
+  TreatmentPackageDocument
+} from "@/types/firestore";
 
 type DashboardAppointment = AppointmentDocument & { id: string };
 
@@ -29,6 +40,7 @@ type DashboardState = {
   servicesCount: number;
   todayAppointments: DashboardAppointment[];
   upcomingAppointments: DashboardAppointment[];
+  packages: (TreatmentPackageDocument & { id: string })[];
 };
 
 const initialState: DashboardState = {
@@ -36,7 +48,8 @@ const initialState: DashboardState = {
   clients: [],
   servicesCount: 0,
   todayAppointments: [],
-  upcomingAppointments: []
+  upcomingAppointments: [],
+  packages: []
 };
 
 const navItems = [
@@ -44,6 +57,7 @@ const navItems = [
   { label: "Agenda", href: routes.appointments, active: false },
   { label: "Clienti", href: routes.clients, active: false },
   { label: "Servizi", href: routes.services, active: false },
+  { label: "Pacchetti", href: routes.studioPacchetti, active: false },
   { label: "Magazzino", href: routes.studioMagazzino, active: false },
   { label: "Statistiche", href: routes.statistics, active: false }
 ];
@@ -115,13 +129,14 @@ export function DashboardHome() {
   const [state, setState] = useState<DashboardState>(initialState);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
 
   useEffect(() => {
     if (!user) return;
     setError("");
     const todayStart = Timestamp.fromDate(startOfToday());
     const tomorrowStart = Timestamp.fromDate(startOfTomorrow());
-    let pending = 5;
+    let pending = 6;
     const done = () => {
       pending -= 1;
       if (pending <= 0) setLoading(false);
@@ -200,6 +215,20 @@ export function DashboardHome() {
           done();
         },
         fail("upcoming appointments")
+      ),
+      onSnapshot(
+        query(collection(db, treatmentPackagesPath(user.uid)), orderBy("createdAt", "desc"), limit(300)),
+        (snapshot) => {
+          setState((current) => ({
+            ...current,
+            packages: snapshot.docs.map((packageDoc) => ({
+              id: packageDoc.id,
+              ...(packageDoc.data() as TreatmentPackageDocument)
+            }))
+          }));
+          done();
+        },
+        fail("packages")
       )
     ];
 
@@ -236,11 +265,14 @@ export function DashboardHome() {
       }));
   }, [state.clients]);
 
+  const packageSummary = useMemo(() => summarizeTreatmentPackages(state.packages), [state.packages]);
+  const packagesToCheck = packageSummary.attention.slice(0, 4);
+
   const kpis = [
     { label: "Incasso previsto oggi", value: formatCurrency(expectedToday) },
     { label: "Già completato oggi", value: formatCurrency(completedToday) },
     { label: "Trattamenti oggi", value: String(activeToday.length) },
-    { label: "Clienti", value: String(state.clients.length) }
+    { label: "Sedute pacchetto residue", value: String(packageSummary.remainingSessions) }
   ];
 
   const setupPending =
@@ -283,9 +315,17 @@ export function DashboardHome() {
         </div>
       ) : null}
 
+      {!loading && user && state.profile && !state.profile.onboardingCompleted && !state.profile.onboardingSkippedAt && !onboardingDismissed ? (
+        <OnboardingWizard
+          userId={user.uid}
+          profile={state.profile}
+          onDone={() => setOnboardingDismissed(true)}
+        />
+      ) : null}
+
       <nav
         aria-label="Sezioni principali"
-        className="grid grid-cols-3 gap-1 rounded-[28px] border border-beauty-border/70 bg-beauty-elevated/90 p-2 shadow-beauty-soft lg:grid-cols-6"
+        className="grid grid-cols-3 gap-1 rounded-[28px] border border-beauty-border/70 bg-beauty-elevated/90 p-2 shadow-beauty-soft lg:grid-cols-7"
       >
         {navItems.map((item) => (
           <Link
@@ -399,6 +439,46 @@ export function DashboardHome() {
           <p className="mt-4 rounded-[24px] bg-beauty-card/60 p-5 text-[15px] leading-6 text-beauty-muted">
             Nessun richiamo in scadenza nei prossimi 7 giorni. Quando imposti una data di richiamo
             nella scheda cliente, la trovi qui.
+          </p>
+        )}
+      </section>
+
+      <section className="rounded-[28px] border border-beauty-border/70 bg-beauty-elevated/90 p-5 shadow-beauty-soft">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[24px] font-black leading-tight text-beauty-text">Pacchetti da controllare</h2>
+          <Link href={routes.studioPacchetti} className="shrink-0 text-[14px] font-black text-beauty-primary">
+            Vedi tutti
+          </Link>
+        </div>
+        {loading ? (
+          <Skeleton className="mt-4 h-24 w-full rounded-[24px]" />
+        ) : packagesToCheck.length ? (
+          <div className="mt-4 space-y-3">
+            {packagesToCheck.map((item) => {
+              const status = packageStatus(item);
+              const remaining = packageRemainingSessions(item);
+              return (
+                <Link key={item.id} href={routes.studioPacchetti} className="block rounded-[24px] bg-beauty-card/85 p-5 transition active:scale-[0.99]">
+                  <p className="text-[18px] font-black text-beauty-text">{item.name}</p>
+                  <p className="mt-2 text-[15px] leading-6 text-beauty-muted">
+                    {item.clientNameSnapshot || "Cliente"} · {remaining} sedute residue ·{" "}
+                    {status === "expired"
+                      ? "scaduto"
+                      : status === "expiring"
+                        ? "in scadenza"
+                        : remaining <= 2
+                          ? "quasi esaurito"
+                          : "da controllare"}
+                  </p>
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="mt-4 rounded-[24px] bg-beauty-card/60 p-5 text-[15px] leading-6 text-beauty-muted">
+            {state.packages.length
+              ? "Nessun pacchetto in scadenza o quasi esaurito."
+              : "Nessun pacchetto ancora. Creane uno da Studio → Pacchetti sedute e collegalo agli appuntamenti."}
           </p>
         )}
       </section>

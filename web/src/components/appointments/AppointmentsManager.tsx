@@ -32,15 +32,17 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { db } from "@/lib/firebase/client";
 import { completeAppointmentWithStock } from "@/lib/firebase/complete-appointment";
-import { appointmentsPath, clientsPath, servicesPath } from "@/lib/firebase/paths";
+import { appointmentsPath, clientsPath, servicesPath, treatmentPackagesPath } from "@/lib/firebase/paths";
 import { createNotification } from "@/lib/notifications/notifications";
 import { appointmentEndTime, findAppointmentConflict } from "@/lib/scheduling/appointment-conflicts";
+import { isPackageEligibleForClient, packageRemainingSessions } from "@/lib/packages/treatment-packages";
 import { cn } from "@/lib/utils/cn";
-import type { AppointmentDocument, ClientDocument, ServiceDocument } from "@/types/firestore";
+import type { AppointmentDocument, ClientDocument, ServiceDocument, TreatmentPackageDocument } from "@/types/firestore";
 
 type AppointmentItem = AppointmentDocument & { id: string };
 type ClientItem = ClientDocument & { id: string };
 type ServiceItem = ServiceDocument & { id: string };
+type PackageItem = TreatmentPackageDocument & { id: string };
 type AppointmentStatus = AppointmentDocument["status"];
 
 type AppointmentFormState = {
@@ -126,6 +128,7 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
   const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
   const [clients, setClients] = useState<ClientItem[]>([]);
   const [services, setServices] = useState<ServiceItem[]>([]);
+  const [packages, setPackages] = useState<PackageItem[]>([]);
   const [form, setForm] = useState<AppointmentFormState>(emptyForm);
   const [editingAppointmentId, setEditingAppointmentId] = useState<string | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -143,7 +146,8 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
         ? {
             appointments: appointmentsPath(user.uid),
             clients: clientsPath(user.uid),
-            services: servicesPath(user.uid)
+            services: servicesPath(user.uid),
+            packages: treatmentPackagesPath(user.uid)
           }
         : null,
     [user]
@@ -172,6 +176,9 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
       }),
       onSnapshot(query(collection(db, paths.services), orderBy("name", "asc"), limit(200)), (snapshot) => {
         setServices(snapshot.docs.map((item) => ({ id: item.id, ...(item.data() as ServiceDocument) })));
+      }),
+      onSnapshot(query(collection(db, paths.packages), orderBy("createdAt", "desc"), limit(300)), (snapshot) => {
+        setPackages(snapshot.docs.map((item) => ({ id: item.id, ...(item.data() as TreatmentPackageDocument) })));
       })
     ];
 
@@ -194,10 +201,16 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
         };
       }
 
+      if (field === "clientId") return { ...current, clientId: value, packageId: "" };
       return { ...current, [field]: value };
     });
     setSuccess("");
   }
+
+  const eligiblePackages = useMemo(() => {
+    const appointmentDate = form.date ? toDateTime(form.date, form.startTime || "12:00") : new Date();
+    return packages.filter((item) => isPackageEligibleForClient(item, form.clientId, appointmentDate));
+  }, [form.clientId, form.date, form.startTime, packages]);
 
   function hasConflict(startTime: string, durationMinutes: number, excludeAppointmentId?: string) {
     const relevant = appointments.filter((appointment) => {
@@ -243,6 +256,26 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
       return;
     }
 
+    const selectedPackage = form.packageId ? packages.find((item) => item.id === form.packageId) : undefined;
+    const existingForPackage = editingAppointmentId
+      ? appointments.find((appointment) => appointment.id === editingAppointmentId)
+      : undefined;
+    const packageAlreadyDeducted = Boolean(
+      existingForPackage?.packageId === form.packageId && existingForPackage?.packageSessionDeductedAt
+    );
+    if (form.packageId && !selectedPackage) {
+      setError("Pacchetto selezionato non trovato. Scegline un altro o scollegalo.");
+      return;
+    }
+    if (
+      selectedPackage &&
+      !packageAlreadyDeducted &&
+      !isPackageEligibleForClient(selectedPackage, selectedClient.id, toDateTime(form.date, form.startTime))
+    ) {
+      setError("Questo pacchetto non è utilizzabile per la cliente selezionata: controlla sedute residue e scadenza.");
+      return;
+    }
+
     if (hasConflict(form.startTime, durationMinutes, editingAppointmentId ?? undefined)) {
       setError("Esiste gia un appuntamento in questa fascia oraria.");
       return;
@@ -258,7 +291,10 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
     const existingAppointment = editingAppointmentId
       ? appointments.find((appointment) => appointment.id === editingAppointmentId)
       : undefined;
-    const shouldCompleteWithStock = form.status === "Completato" && !existingAppointment?.stockDeductedAt;
+    const shouldCompleteWithStock =
+      form.status === "Completato" &&
+      (!existingAppointment?.stockDeductedAt ||
+        Boolean(form.packageId && !existingAppointment?.packageSessionDeductedAt));
     const appointmentPayload = {
       ownerId: user.uid,
       date: appointmentDate,
@@ -279,6 +315,7 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
       address: form.locationType === "domicilio" ? form.address.trim() || null : null,
       travelBufferMinutes: form.locationType === "domicilio" ? Math.max(0, Math.min(180, Number(form.travelBufferMinutes || 0))) : 0,
       packageId: form.packageId.trim() || null,
+      packageNameSnapshot: selectedPackage?.name ?? null,
       updatedAt: serverTimestamp()
     };
 
@@ -313,7 +350,11 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
 
       if (shouldCompleteWithStock && savedAppointmentId) {
         const result = await completeAppointmentWithStock(user.uid, savedAppointmentId);
-        setSuccess(`Appuntamento completato e prodotti scaricati. Costo prodotti ${formatCurrency(result.productCost)}.`);
+        setSuccess(
+          `Appuntamento completato e prodotti scaricati. Costo prodotti ${formatCurrency(result.productCost)}.${
+            result.packageRemainingAfter != null ? ` Sedute pacchetto residue: ${result.packageRemainingAfter}.` : ""
+          }`
+        );
       }
       setForm(emptyForm);
       setEditingAppointmentId(null);
@@ -392,7 +433,9 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
         const result = await completeAppointmentWithStock(user.uid, appointment.id);
         setSuccess(result.alreadyCompleted
           ? "Appuntamento già completato: nessuno scarico duplicato."
-          : `Appuntamento completato e prodotti scaricati. Costo prodotti ${formatCurrency(result.productCost)}.`);
+          : `Appuntamento completato e prodotti scaricati. Costo prodotti ${formatCurrency(result.productCost)}.${
+              result.packageRemainingAfter != null ? ` Sedute pacchetto residue: ${result.packageRemainingAfter}.` : ""
+            }`);
         showToast("Appuntamento completato e magazzino aggiornato.");
         return;
       }
@@ -494,7 +537,25 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
                   <FormField label="Spostamento dopo (minuti)" name="travelBufferMinutes" type="number" min={0} max={180} step={5} value={form.travelBufferMinutes} onChange={(event) => updateField("travelBufferMinutes", event.target.value)} />
                 </>
               ) : null}
-              <FormField label="ID pacchetto sedute (facoltativo)" name="packageId" value={form.packageId} onChange={(event) => updateField("packageId", event.target.value)} placeholder="Collegamento pacchetto da completare in app" />
+              <label className="block space-y-2 text-[15px] font-medium">
+                <span>Pacchetto sedute (facoltativo)</span>
+                <select className="h-12 w-full rounded-beauty border border-beauty-border bg-beauty-card px-3 text-beauty-text outline-none disabled:opacity-60" value={form.packageId} onChange={(event) => updateField("packageId", event.target.value)} disabled={!form.clientId}>
+                  <option value="">{form.clientId ? "Nessun pacchetto" : "Prima seleziona la cliente"}</option>
+                  {eligiblePackages.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name} · {packageRemainingSessions(item)} sedute residue
+                    </option>
+                  ))}
+                  {form.packageId && !eligiblePackages.some((item) => item.id === form.packageId) ? (
+                    <option value={form.packageId}>Pacchetto collegato non più utilizzabile</option>
+                  ) : null}
+                </select>
+                <span className="block text-[12px] font-normal text-beauty-muted">
+                  {form.clientId && eligiblePackages.length === 0
+                    ? "Nessun pacchetto attivo per questa cliente. Crealo in Studio → Pacchetti sedute."
+                    : "Al completamento verrà scalata una seduta, una sola volta."}
+                </span>
+              </label>
             </div>
             <TextAreaField label="Note" name="notes" value={form.notes} onChange={(event) => updateField("notes", event.target.value)} />
             {error ? <ErrorMessage message={error} /> : null}
@@ -536,6 +597,14 @@ export function AppointmentsManager({ androidChromeHidden = false }: { androidCh
                   <p className="mt-1 text-[12px] text-beauty-subtle">
                     {appointment.durationMinutes} min - {formatCurrency(appointment.price)} - {appointment.locationType === "domicilio" ? `Domicilio${appointment.address ? `: ${appointment.address}` : ""}, spostamento ${appointment.travelBufferMinutes ?? 0} min` : appointment.locationType === "studio" ? "Casa/studio" : `${appointment.room ?? "Cabina da assegnare"}, ${appointment.operatorName ?? "operatrice da assegnare"}`} - {appointment.reminderMinutes ? `Promemoria ${appointment.reminderMinutes >= 1440 ? `${appointment.reminderMinutes / 1440} giorno/i prima` : `${appointment.reminderMinutes} minuti prima`}` : "Promemoria disattivato"} - {appointment.notes ?? "Nessuna nota"}
                   </p>
+                  {appointment.packageId ? (
+                    <p className="mt-2 inline-flex rounded-full bg-beauty-primary/12 px-3 py-1 text-[12px] font-bold text-beauty-primary">
+                      {appointment.packageNameSnapshot || "Pacchetto sedute"}
+                      {appointment.packageSessionDeductedAt
+                        ? ` · seduta scalata${appointment.packageRemainingAfter != null ? `, ${appointment.packageRemainingAfter} residue` : ""}`
+                        : " · seduta da scalare al completamento"}
+                    </p>
+                  ) : null}
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">

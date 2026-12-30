@@ -26,6 +26,16 @@ Resta da collaudare live prima di account veri (nessuna di queste verifiche e' s
 4. Dati legali del titolare e revisione privacy/termini prima del lancio pubblico.
 5. Decisione su verifica email in registrazione (oggi assente nella PWA).
 
+## Livello app vera — pacchetti reali, onboarding e polish (30 dicembre 2026 sera)
+
+Fabio ha chiesto di portare la produzione "a un livello da app vera". Implementato nel codice sul branch, da verificare da loggato dopo redeploy:
+
+- **Pacchetti reali su Firestore** in `novabeautyUsers/{uid}/treatmentPackages`: CRUD completo da Studio → Pacchetti sedute (cliente, servizio, sedute totali/usate/residue, prezzo, acquisto, scadenza, note), filtri attivi/in scadenza/esauriti/scaduti, ricerca, valore residuo e riepilogo. Accesso anche dalla scheda cliente con cliente preselezionata.
+- **Collegamento appuntamento-pacchetto** con selettore vero in agenda: solo pacchetti della cliente selezionata, non esauriti/scaduti alla data dell'appuntamento. Completamento in un'unica transazione Firestore: scala 1 seduta + scarico ricetta magazzino, protezione doppio completamento tramite `packageSessionDeductedAt`/`stockDeductedAt`, blocco se pacchetto di altra cliente, esaurito, scaduto o non trovato. Dashboard: quarta KPI "Sedute pacchetto residue" reale e sezione "Pacchetti da controllare". Backup JSON include `treatmentPackages`.
+- **Onboarding reale leggero** in dashboard al primo accesso/profilo incompleto: "Come lavori?" Lavoro da sola / Ho un centro, nome attività, luogo studio/domicilio/entrambi oppure cabine, orari; salva su profilo Firestore esistente, saltabile con `onboardingSkippedAt` e non ripetuto. "Lavoro in un centro" mostrato come in arrivo: nessuna vista dipendente finta finché membership reali non esistono.
+- **Polish mobile** demo-like: card più grandi e arrotondate, stati vuoti con prossima azione, niente overflow orizzontale, input/select leggibili a ~390px senza zoom iOS, coerenza scuro/rosa su agenda/clienti/servizi/magazzino/statistiche tramite componenti condivisi.
+- Verifiche locali: 71 test passati (5 nuovi logica pacchetti), lint, typecheck e build ok con env Firebase fittizie; nuova route `/studio/pacchetti`. Non verificato live con account: CRUD pacchetti, transazione completamento e onboarding vanno provati da Fabio da loggato; regole live console, collaudo due account e dati legali restano aperti.
+
 ## Posizionamento di lancio
 
 NovaBeauty viene adattata in via prioritaria a **estetiste indipendenti e centri estetici** in Italia. Barber shop e parrucchieri sono fuori dal posizionamento iniziale: il modello resta estendibile, ma setup, servizi preimpostati, schede cliente, pacchetti, richiami, cabine/operatrici, domicilio e comunicazione demo sono aesthetic-first. Fabio ha contatti reali in entrambi i segmenti estetici da usare per validazione e feedback.
@@ -38,8 +48,8 @@ NovaBeauty viene adattata in via prioritaria a **estetiste indipendenti e centri
 | Clienti | Migliorati in branch | CRUD, ricerca/segmenti, import contatti/vCard, scheda; campi opzionali allergie, controindicazioni, farmaci/condizioni dichiarate, preferenze e prossimo richiamo. Dati sensibili da minimizzare e proteggere con regole/consensi prima del lancio; nessun consiglio medico. |
 | Diario e foto | Presente | Voci e foto prima/dopo su Storage. Da rafforzare privacy/consensi/retention. |
 | Servizi | Migliorati in branch | CRUD, prezzo, durata, categoria, attivo, ricetta prodotti consumati, costo prodotti e margine indicativo. |
-| Appuntamenti | Migliorati in branch | CRUD, conflitti client-side per cabina/operatrice o con buffer spostamento domicilio, stati, duplicazione, promemoria, luogo/indirizzo/pacchetto; completamento Firestore transazionale con scarico ricetta e protezione doppio scarico, da collaudare su Firebase test. Lo scarico seduta pacchetto reale è predisposto nei tipi/collegamento, ma non ancora transazionale end-to-end. |
-| Dashboard | Presente | Dati Firestore realtime e incasso giornaliero completato. |
+| Appuntamenti | Migliorati in branch | CRUD, conflitti client-side per cabina/operatrice o con buffer spostamento domicilio, stati, duplicazione, promemoria, luogo/indirizzo/pacchetto; completamento Firestore transazionale con scarico ricetta e protezione doppio scarico, da collaudare su Firebase test. Selettore pacchetto reale per cliente e scarico seduta transazionale insieme al magazzino, da collaudare da loggato. |
+| Dashboard | Demo-like reale | KPI incasso previsto/completato, trattamenti oggi, sedute pacchetto residue, prossimo appuntamento, richiami WhatsApp e pacchetti da controllare da Firestore. |
 | Statistiche | Completate in branch | Mensili: incasso, ticket medio, stati, grafico giornaliero, top servizi/clienti. |
 | Magazzino professionale | Implementato in branch | Prodotti con marca/categoria/unità/costi/prezzo vendita/fornitore/scadenza/barcode/soglia/obiettivo; movimenti tipizzati e tracciati; ricette servizio; riordino per fornitore con quantità consigliata, totale e messaggi; alert scorte/scadenze; valore magazzino. Demo: CRUD prodotti/fornitori, inventario rapido, CSV import/export e barcode con fallback. |
 | Notifiche | Parziale | Centro in-app, token FCM, push di test admin. Manca invio promemoria schedulato. |

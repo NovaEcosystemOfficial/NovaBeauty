@@ -42,6 +42,7 @@ export type ProfileDocument = {
   defaultTravelBufferMinutes?: number | null;
   rooms?: string[];
   operators?: string[];
+  onboardingSkippedAt?: Timestamp | null;
   imageUrl: string | null;
   onboardingCompleted: boolean;
   createdAt: Timestamp;
@@ -231,6 +232,8 @@ export type AppointmentDocument = {
   address?: string | null;
   travelBufferMinutes?: number | null;
   packageId?: string | null;
+  packageNameSnapshot?: string | null;
+  packageRemainingAfter?: number | null;
   packageSessionDeductedAt?: Timestamp | null;
   stockDeductedAt?: Timestamp | null;
   productCostSnapshot?: number | null;
@@ -249,6 +252,8 @@ export type TreatmentPackageDocument = {
   name: string;
   totalSessions: number;
   usedSessions: number;
+  remainingSessions?: number;
+  status?: "active" | "exhausted" | "expired";
   price: number;
   purchasedAt: Timestamp;
   expiresAt?: Timestamp | null;

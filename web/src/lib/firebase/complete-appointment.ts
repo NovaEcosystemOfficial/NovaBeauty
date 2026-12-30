@@ -11,21 +11,24 @@ import {
   clientsPath,
   productsPath,
   servicesPath,
-  stockMovementsPath
+  stockMovementsPath,
+  treatmentPackagesPath
 } from "@/lib/firebase/paths";
 import { planServiceConsumption } from "@/lib/magazzino/inventory";
+import { planPackageSessionDeduction } from "@/lib/packages/treatment-packages";
 import type {
   AppointmentDocument,
   ClientDocument,
   MagazzinoProductDocument,
-  ServiceDocument
+  ServiceDocument,
+  TreatmentPackageDocument
 } from "@/types/firestore";
 
 /**
- * Completa un appuntamento e scarica la ricetta prodotti in un'unica
- * transazione Firestore. stockDeductedAt rende l'operazione idempotente:
- * una seconda chiamata su un appuntamento già completato non scarica di nuovo.
- * Non collaudata contro Firebase reale in questa iterazione.
+ * Completa un appuntamento scaricando in un'unica transazione Firestore
+ * la ricetta prodotti e, se collegata, una seduta del pacchetto cliente.
+ * stockDeductedAt/packageSessionDeductedAt rendono l'operazione idempotente:
+ * una seconda chiamata non scala di nuovo prodotti o seduta.
  */
 export async function completeAppointmentWithStock(userId: string, appointmentId: string) {
   const appointmentRef = doc(db, appointmentsPath(userId), appointmentId);
@@ -33,19 +36,45 @@ export async function completeAppointmentWithStock(userId: string, appointmentId
     const appointmentSnapshot = await transaction.get(appointmentRef);
     if (!appointmentSnapshot.exists()) throw new Error("Appuntamento non trovato.");
     const appointment = appointmentSnapshot.data() as AppointmentDocument;
-    if (appointment.status === "Completato" && appointment.stockDeductedAt) {
-      return { alreadyCompleted: true, productCost: appointment.productCostSnapshot ?? 0 };
+    if (
+      appointment.status === "Completato" &&
+      appointment.stockDeductedAt &&
+      (!appointment.packageId || appointment.packageSessionDeductedAt)
+    ) {
+      return {
+        alreadyCompleted: true,
+        productCost: appointment.productCostSnapshot ?? 0,
+        packageRemainingAfter: appointment.packageRemainingAfter ?? null
+      };
     }
     if (appointment.status === "Annullato") throw new Error("Non puoi completare un appuntamento annullato.");
 
     const serviceRef = appointment.serviceId ? doc(db, servicesPath(userId), appointment.serviceId) : null;
     const clientRef = appointment.clientId ? doc(db, clientsPath(userId), appointment.clientId) : null;
-    const [serviceSnapshot, clientSnapshot] = await Promise.all([
+    const packageRef = appointment.packageId
+      ? doc(db, treatmentPackagesPath(userId), appointment.packageId)
+      : null;
+    const [serviceSnapshot, clientSnapshot, packageSnapshot] = await Promise.all([
       serviceRef ? transaction.get(serviceRef) : Promise.resolve(null),
-      clientRef ? transaction.get(clientRef) : Promise.resolve(null)
+      clientRef ? transaction.get(clientRef) : Promise.resolve(null),
+      packageRef ? transaction.get(packageRef) : Promise.resolve(null)
     ]);
+    const treatmentPackage = packageSnapshot?.exists()
+      ? (packageSnapshot.data() as TreatmentPackageDocument)
+      : null;
+    if (appointment.packageId && !treatmentPackage) {
+      throw new Error("Pacchetto collegato non trovato.");
+    }
+    const packagePlan =
+      treatmentPackage && !appointment.packageSessionDeductedAt
+        ? planPackageSessionDeduction(
+            treatmentPackage,
+            appointment.clientId,
+            appointment.date.toDate()
+          )
+        : null;
     const service = serviceSnapshot?.exists() ? (serviceSnapshot.data() as ServiceDocument) : null;
-    const consumptions = service?.consumptions ?? [];
+    const consumptions = appointment.stockDeductedAt ? [] : service?.consumptions ?? [];
     const productRefs = consumptions.map((item) => doc(db, productsPath(userId), item.productId));
     const productSnapshots = await Promise.all(productRefs.map((ref) => transaction.get(ref)));
     const products = productSnapshots.flatMap((snapshot, index) =>
@@ -95,10 +124,27 @@ export async function completeAppointmentWithStock(userId: string, appointmentId
       });
     }
 
+    if (packageRef && treatmentPackage && packagePlan) {
+      transaction.update(packageRef, {
+        usedSessions: packagePlan.usedSessions,
+        remainingSessions: packagePlan.remainingAfter,
+        status: packagePlan.remainingAfter <= 0 ? "exhausted" : "active",
+        updatedAt: serverTimestamp()
+      });
+    }
+
     transaction.update(appointmentRef, {
       status: "Completato",
-      stockDeductedAt: Timestamp.now(),
-      productCostSnapshot: plan.totalCost,
+      stockDeductedAt: appointment.stockDeductedAt ?? Timestamp.now(),
+      productCostSnapshot: appointment.stockDeductedAt
+        ? appointment.productCostSnapshot ?? 0
+        : plan.totalCost,
+      packageNameSnapshot: treatmentPackage?.name ?? appointment.packageNameSnapshot ?? null,
+      packageRemainingAfter: packagePlan
+        ? packagePlan.remainingAfter
+        : appointment.packageRemainingAfter ?? null,
+      packageSessionDeductedAt:
+        appointment.packageSessionDeductedAt ?? (packagePlan ? Timestamp.now() : null),
       updatedAt: serverTimestamp()
     });
 
@@ -111,6 +157,12 @@ export async function completeAppointmentWithStock(userId: string, appointmentId
         updatedAt: serverTimestamp()
       });
     }
-    return { alreadyCompleted: false, productCost: plan.totalCost };
+    return {
+      alreadyCompleted: false,
+      productCost: appointment.stockDeductedAt ? appointment.productCostSnapshot ?? 0 : plan.totalCost,
+      packageRemainingAfter: packagePlan
+        ? packagePlan.remainingAfter
+        : appointment.packageRemainingAfter ?? null
+    };
   });
 }
