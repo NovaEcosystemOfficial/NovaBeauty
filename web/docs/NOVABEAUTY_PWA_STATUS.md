@@ -132,3 +132,9 @@ La proposta di hardening Firebase è documentata in `web/docs/FIREBASE_RULES_PRO
 - La vista dipendente non mostra incassi totali, statistiche centro, magazzino completo o clienti di altre operatrici. La notifica 15:55 è solo una simulazione visiva locale chiaramente etichettata demo.
 - Se nei dati salvati manca una giornata dipendente, la vista usa un fallback dimostrativo dedicato persistito separatamente (`novabeauty-demo-francesca-v1`) senza sovrascrivere l’agenda utente e dichiarandolo in UI.
 - Limiti reali invariati: nessuna sincronizzazione desktop/PWA, nessun account dipendente reale, nessun invito reale, nessuna notifica push reale e Stripe non collegato in questo prototipo. Servono modello membership/permessi, regole Firebase approvate/testate, backend notifiche e checkout/webhook server-side prima del lancio.
+
+## Servizi classici preimpostati (30 dicembre 2026)
+
+- Catalogo in `src/lib/services/default-services.ts`: Ceretta completa, Pulizia viso, Trattamento viso, Trattamento corpo, Massaggio rilassante, Manicure semipermanente, Pedicure estetico, Laminazione ciglia, Definizione sopracciglia, Make-up, con categoria, durata, prezzo indicativo, descrizione e `recallAfterDays`. Prezzi/durate sono punti di partenza modificabili dalla titolare.
+- Semina automatica idempotente nel bootstrap (`seedDefaultServicesIfNeeded`): solo se catalogo vuoto e flag `settings/main.defaultServicesSeededAt` mai impostato; id documento deterministici `default-<slug>` contro duplicati da login concorrenti. Account esistenti con zero servizi li ricevono al prossimo accesso; servizi cancellati volontariamente non vengono ricreati.
+- UI Servizi: con catalogo vuoto pulsante "Aggiungi servizi classici" che reinserisce solo i mancanti per nome, senza duplicati. I preimpostati sono modificabili/eliminabili come gli altri e compaiono nei selettori agenda/pacchetti.

@@ -1,7 +1,23 @@
 import type { User } from "firebase/auth";
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  writeBatch
+} from "firebase/firestore";
+import {
+  DEFAULT_SERVICES,
+  defaultServiceDocId,
+  shouldSeedDefaultServices
+} from "@/lib/services/default-services";
 import { db } from "./client";
 import { missingBootstrapFields, novabeautyAppFlagUpdate } from "./bootstrap-logic";
+import { servicesPath, settingsPath } from "./paths";
 
 export class BootstrapWriteError extends Error {
   code: string;
@@ -126,4 +142,66 @@ export async function createUserBootstrapDocuments(user: User, options: Bootstra
       throw new BootstrapWriteError(document.path, error);
     }
   }
+
+  try {
+    await seedDefaultServicesIfNeeded(user);
+  } catch (error) {
+    throw new BootstrapWriteError(servicesPath(user.uid), error);
+  }
+}
+
+/**
+ * Semina una sola volta i servizi estetici classici se il catalogo
+ * e' vuoto e il flag non e' mai stato impostato. Copre anche gli
+ * account esistenti creati prima di questa funzione: al prossimo
+ * accesso trovano il catalogo pronto. Id documento deterministici:
+ * login concorrenti non creano duplicati. Se la titolare cancella
+ * i servizi, il flag impedisce di ricrearli a ogni login.
+ */
+async function seedDefaultServicesIfNeeded(user: User) {
+  const settingsRef = doc(db, settingsPath(user.uid));
+  const settingsSnapshot = await getDoc(settingsRef);
+  const settings = settingsSnapshot.exists() ? settingsSnapshot.data() : null;
+
+  if (settings?.defaultServicesSeededAt) {
+    return;
+  }
+
+  const existing = await getDocs(query(collection(db, servicesPath(user.uid)), limit(1)));
+  const timestamp = serverTimestamp();
+  const batch = writeBatch(db);
+
+  if (
+    shouldSeedDefaultServices({
+      defaultServicesSeededAt: settings?.defaultServicesSeededAt,
+      existingServicesCount: existing.size
+    })
+  ) {
+    for (const service of DEFAULT_SERVICES) {
+      const serviceRef = doc(db, servicesPath(user.uid), defaultServiceDocId(service.slug));
+      batch.set(serviceRef, {
+        ownerId: user.uid,
+        syncId: serviceRef.id,
+        name: service.name,
+        category: service.category,
+        durationMinutes: service.durationMinutes,
+        price: service.price,
+        description: service.description,
+        active: true,
+        recallAfterDays: service.recallAfterDays,
+        consumptions: [],
+        source: "template",
+        templateId: "beautysouls-classici",
+        createdAt: timestamp,
+        updatedAt: timestamp
+      });
+    }
+  }
+
+  batch.set(
+    settingsRef,
+    { defaultServicesSeededAt: timestamp, updatedAt: timestamp },
+    { merge: true }
+  );
+  await batch.commit();
 }

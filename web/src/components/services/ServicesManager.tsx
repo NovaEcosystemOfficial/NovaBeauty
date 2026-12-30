@@ -9,7 +9,8 @@ import {
   query,
   serverTimestamp,
   setDoc,
-  updateDoc
+  updateDoc,
+  writeBatch
 } from "firebase/firestore";
 import { CheckCircle2, Edit3, PackagePlus, Plus, Search, Sparkles, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -27,7 +28,8 @@ import { TextAreaField } from "@/components/ui/TextAreaField";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { db } from "@/lib/firebase/client";
-import { productsPath, servicesPath } from "@/lib/firebase/paths";
+import { productsPath, servicesPath, settingsPath } from "@/lib/firebase/paths";
+import { defaultServiceDocId, missingDefaultServices } from "@/lib/services/default-services";
 import {
   buildTemplateImportSummary,
   formatServiceMeta,
@@ -331,6 +333,60 @@ export function ServicesManager({ androidChromeHidden = false }: { androidChrome
     }
   }
 
+  async function addClassicServices() {
+    if (!user || !collectionPath) {
+      return;
+    }
+
+    const missing = missingDefaultServices(services.map((service) => service.name));
+    if (!missing.length) {
+      setSuccess("I servizi classici sono gia' presenti nel catalogo.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const timestamp = serverTimestamp();
+      const batch = writeBatch(db);
+      for (const service of missing) {
+        const serviceRef = doc(db, collectionPath, defaultServiceDocId(service.slug));
+        batch.set(serviceRef, {
+          ownerId: user.uid,
+          syncId: serviceRef.id,
+          name: service.name,
+          category: service.category,
+          durationMinutes: service.durationMinutes,
+          price: service.price,
+          description: service.description,
+          active: true,
+          recallAfterDays: service.recallAfterDays,
+          consumptions: [],
+          source: "template",
+          templateId: "beautysouls-classici",
+          createdAt: timestamp,
+          updatedAt: timestamp
+        });
+      }
+      batch.set(
+        doc(db, settingsPath(user.uid)),
+        { defaultServicesSeededAt: timestamp, updatedAt: timestamp },
+        { merge: true }
+      );
+      await batch.commit();
+      setSuccess(`Aggiunti ${missing.length} servizi classici. Prezzi e durate sono modificabili.`);
+      showToast("Servizi classici aggiunti.");
+    } catch (classicError) {
+      console.error("Classic services add failed", classicError);
+      setError("Non siamo riusciti ad aggiungere i servizi classici.");
+      showToast("Servizi classici non aggiunti.", "error");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   function openTemplatePreview() {
     setTemplatePreview(
       essentialBeautyTemplate.map((service, index) => ({
@@ -412,7 +468,7 @@ export function ServicesManager({ androidChromeHidden = false }: { androidChrome
   return (
     <div className={cn("space-y-5", androidChromeHidden && "android-manager-compact")}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-[14px] text-beauty-muted">Crea il catalogo trattamenti. I prezzi restano da impostare da chi usa l&apos;app.</p>
+        <p className="text-[14px] text-beauty-muted">Catalogo trattamenti: i servizi classici sono preimpostati con prezzi e durate indicative, sempre modificabili.</p>
         <div className="flex flex-col gap-2 sm:flex-row">
           <SecondaryButton type="button" onClick={openTemplatePreview}>
             <PackagePlus className="size-5" aria-hidden="true" />
@@ -566,7 +622,22 @@ export function ServicesManager({ androidChromeHidden = false }: { androidChrome
           <Skeleton className="h-24" />
         </div>
       ) : filteredServices.length === 0 ? (
-        <EmptyState title="Nessun servizio" description={search ? "Nessun servizio corrisponde alla ricerca." : "Importa un template o crea il primo servizio."} />
+        <div className="space-y-3">
+          <EmptyState
+            title="Nessun servizio"
+            description={
+              search
+                ? "Nessun servizio corrisponde alla ricerca."
+                : "Aggiungi i servizi estetici classici preimpostati oppure crea il primo servizio a mano. Prezzi e durate restano modificabili."
+            }
+          />
+          {!search ? (
+            <PrimaryButton type="button" onClick={addClassicServices} disabled={isSubmitting} className="w-full">
+              <Sparkles className="size-5" aria-hidden="true" />
+              {isSubmitting ? "Aggiunta in corso..." : "Aggiungi servizi classici"}
+            </PrimaryButton>
+          ) : null}
+        </div>
       ) : (
         <div className="space-y-5">
           {categories.map((category) => {

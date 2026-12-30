@@ -294,6 +294,8 @@ export type SettingsDocument = {
   locale: "it-IT";
   currency: "EUR";
   onboardingCompleted: boolean;
+  /** Impostato alla prima semina dei servizi classici preimpostati. */
+  defaultServicesSeededAt?: Timestamp | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 };
