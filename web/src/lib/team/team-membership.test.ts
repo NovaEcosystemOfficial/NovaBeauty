@@ -6,7 +6,8 @@ import {
   isMembershipActive,
   isValidEmail,
   normalizeEmail,
-  splitEmployeeAgenda
+  splitEmployeeAgenda,
+  toOwnerInviteSummaries
 } from "./team-membership";
 
 describe("team membership", () => {
@@ -51,5 +52,20 @@ describe("team membership", () => {
     const split = splitEmployeeAgenda(mine, "2026-12-31");
     expect(split.today.map((item) => item.id)).toEqual(["c", "a"]);
     expect(split.upcoming.map((item) => item.id)).toEqual(["d"]);
+  });
+
+  it("lista inviti titolare: ordinata per nome, senza memberUid, default sicuri", () => {
+    const invites = toOwnerInviteSummaries([
+      { id: "op2", data: { displayName: "Sara", email: " Sara@Example.IT ", role: "viewer", status: "active", memberUid: "uid-sara" } },
+      { id: "op1", data: { displayName: "anna", email: "anna@example.it", role: "operator", status: "invited", memberUid: null } },
+      { id: "op3", data: { displayName: "Bea", email: "", role: "strano", active: false } }
+    ]);
+    expect(invites).toEqual([
+      { operatorId: "op1", displayName: "anna", email: "anna@example.it", role: "operator", status: "invited" },
+      { operatorId: "op3", displayName: "Bea", email: "", role: "operator", status: "disabled" },
+      { operatorId: "op2", displayName: "Sara", email: "sara@example.it", role: "viewer", status: "active" }
+    ]);
+    expect(JSON.stringify(invites)).not.toContain("memberUid");
+    expect(JSON.stringify(invites)).not.toContain("uid-sara");
   });
 });

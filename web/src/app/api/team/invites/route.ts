@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isTeamRole, isValidEmail } from "@/lib/team/team-membership";
 import {
+  listOwnerInvites,
   setInviteStatus,
   TeamHttpError,
   teamErrorResponse,
@@ -10,6 +11,16 @@ import {
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/** Titolare: lista inviti/operatori del proprio centro (desktop e PWA). */
+export async function GET(request: Request) {
+  try {
+    const owner = await verifyAccount(request);
+    return NextResponse.json({ invites: await listOwnerInvites(owner) });
+  } catch (error) {
+    return teamErrorResponse(error, "Lista dipendenti non disponibile.");
+  }
+}
 
 /** Titolare: crea/aggiorna invito dipendente (owner = uid del token). */
 export async function POST(request: Request) {

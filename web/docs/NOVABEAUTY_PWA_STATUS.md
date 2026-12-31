@@ -194,3 +194,11 @@ Lato PWA implementata l'API di sincronizzazione per il gestionale desktop della 
 - Trigger reso robusto: snapshot profilo ricevuto anche se documento assente o in errore abilita il wizard per nuovo/incompleto, senza aspettare tutte le sottoscrizioni dashboard.
 - Studio: sezione "Wizard iniziale" con pulsante "Rivedi intro e ruolo" per account esistenti; replay senza cancellare dati, chiusura senza scritture, aggiornamento ruolo/setup solo dopo conferma esplicita.
 - Test trigger/replay aggiunti; verifiche locali 117 test, lint, typecheck, build env fittizie.
+
+## Invito dipendente desktop → PWA — contratto API (31 dicembre 2026)
+
+- `GET /api/team/invites` (Bearer token Firebase titolare, owner sempre dall'uid del token; senza token 401): `{ invites: [{ operatorId, displayName, email, role, status }] }` con gli operatori del solo namespace `novabeautyUsers/{ownerUid}/operators`, status `invited|active|disabled`, ordinati per nome; `memberUid` mai esposto. Serve al desktop titolare per mostrare inviti/stato dipendenti senza leggere Firestore.
+- `POST /api/team/invites` (titolare): crea/aggiorna invito `{ operatorId?, email, displayName, role }`, risposta 201 `{ ok: true, operatorId, status }`; email normalizzata, duplicata 409, stessa email titolare 400, nessuna email inviata: la dipendente accetta dalla PWA (wizard / Controlla inviti) registrandosi con la stessa email.
+- `PATCH /api/team/invites` (titolare): `{ operatorId, action: "disable"|"enable"|"remove" }`, risposta `{ ok: true, operatorId, status }` (`status: "removed"` per remove, altrimenti `disabled|active|invited`).
+- Logica pura `toOwnerInviteSummaries` in `src/lib/team/team-membership.ts` con test (ordinamento, default sicuri, niente memberUid); `listOwnerInvites` in `src/lib/server/team-api.ts` (max 1000 operatori).
+- Verifiche locali: 118 test Vitest, lint, typecheck, build env fittizie ok.

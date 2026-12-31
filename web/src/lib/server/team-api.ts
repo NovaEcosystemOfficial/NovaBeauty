@@ -7,6 +7,7 @@ import {
   isMembershipActive,
   isTeamRole,
   normalizeEmail,
+  toOwnerInviteSummaries,
   type MembershipRecord,
   type OperatorRecord,
   type OperatorStatus,
@@ -197,7 +198,7 @@ export async function upsertInvite(
     updatedAt: now
   });
   await batch.commit();
-  return { operatorId: ref.id, status: record.status as OperatorStatus };
+  return { ok: true, operatorId: ref.id, status: record.status as OperatorStatus };
 }
 
 /** Disattiva/riattiva/rimuove: effetto immediato sulle API dipendente. */
@@ -213,6 +214,7 @@ export async function setInviteStatus(
   const operator = snapshot.data() as OperatorRecord;
   const now = FieldValue.serverTimestamp();
   const batch = db.batch();
+  let status: OperatorStatus | "removed" = "removed";
   if (action === "remove") {
     batch.delete(ref);
     batch.delete(db.collection(INVITE_INDEX).doc(inviteIndexId(owner.uid, operatorId)));
@@ -225,8 +227,7 @@ export async function setInviteStatus(
       );
     }
   } else {
-    const status: OperatorStatus =
-      action === "disable" ? "disabled" : operator.memberUid ? "active" : "invited";
+    status = action === "disable" ? "disabled" : operator.memberUid ? "active" : "invited";
     batch.set(ref, { status, updatedAt: now }, { merge: true });
     batch.set(
       db.collection(INVITE_INDEX).doc(inviteIndexId(owner.uid, operatorId)),
@@ -247,7 +248,19 @@ export async function setInviteStatus(
     }
   }
   await batch.commit();
-  return { ok: true };
+  return { ok: true, operatorId, status };
+}
+
+/** Titolare (desktop/PWA): operatori del proprio namespace, senza memberUid. */
+export async function listOwnerInvites(owner: VerifiedAccount) {
+  const db = getAdminFirestore();
+  const snapshot = await db
+    .collection(`novabeautyUsers/${owner.uid}/operators`)
+    .limit(1000)
+    .get();
+  return toOwnerInviteSummaries(
+    snapshot.docs.map((doc) => ({ id: doc.id, data: doc.data() as Record<string, unknown> }))
+  );
 }
 
 type InviteIndexRecord = {

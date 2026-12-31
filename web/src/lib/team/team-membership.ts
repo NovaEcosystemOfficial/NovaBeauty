@@ -108,3 +108,45 @@ export function splitEmployeeAgenda<T extends EmployeeAppointmentLike>(
     upcoming: appointments.filter((appointment) => appointment.dateKey > todayKey)
   };
 }
+
+export type OwnerInviteSummary = {
+  operatorId: string;
+  displayName: string;
+  email: string;
+  role: TeamRole;
+  status: OperatorStatus;
+};
+
+/**
+ * Vista titolare (desktop/PWA) degli operatori del proprio namespace:
+ * solo campi pubblici dell'invito, mai memberUid o dati interni.
+ * Ordinata per nome, poi email, poi id per stabilità.
+ */
+export function toOwnerInviteSummaries(
+  docs: Array<{ id: string; data: Record<string, unknown> }>
+): OwnerInviteSummary[] {
+  const invites = docs.map(({ id, data }) => {
+    const status: OperatorStatus =
+      data.status === "active" || data.status === "disabled" || data.status === "invited"
+        ? data.status
+        : data.active === false
+          ? "disabled"
+          : data.memberUid
+            ? "active"
+            : "invited";
+    return {
+      operatorId: id,
+      displayName: typeof data.displayName === "string" ? data.displayName.trim() : "",
+      email: normalizeEmail(typeof data.email === "string" ? data.email : ""),
+      role: isTeamRole(data.role) ? data.role : ("operator" as TeamRole),
+      status
+    };
+  });
+  invites.sort(
+    (a, b) =>
+      a.displayName.localeCompare(b.displayName, "it", { sensitivity: "base" }) ||
+      a.email.localeCompare(b.email) ||
+      a.operatorId.localeCompare(b.operatorId)
+  );
+  return invites;
+}
