@@ -187,3 +187,10 @@ Lato PWA implementata l'API di sincronizzazione per il gestionale desktop della 
 - Lavoro in un centro / Dipendente: schermata separata invito, controlla/accetta invito email, entra solo vista dipendente; nessun gestionale completo, incassi, magazzino o statistiche. Invito esistente proposto nel wizard.
 - Account esistenti completi o che hanno saltato: niente wizard forzato a ogni login; membership attiva entra dritta in vista dipendente. Home pulita per ruolo; "Cambia vista" spostato in Studio per account misti/cambio consapevole, rimosso da Home e pagina dipendente.
 - Logica pura `src/lib/onboarding/wizard-logic.ts` con test; verifiche locali 115 test, lint, typecheck, build env fittizie.
+
+### Fix trigger/replay wizard — 31 dicembre 2026
+
+- Fabio loggato con account esistente non vedeva partire il wizard: comportamento atteso per account completo/saltato, ma mancava un modo manuale per rivederlo/collaudarlo.
+- Trigger reso robusto: snapshot profilo ricevuto anche se documento assente o in errore abilita il wizard per nuovo/incompleto, senza aspettare tutte le sottoscrizioni dashboard.
+- Studio: sezione "Wizard iniziale" con pulsante "Rivedi intro e ruolo" per account esistenti; replay senza cancellare dati, chiusura senza scritture, aggiornamento ruolo/setup solo dopo conferma esplicita.
+- Test trigger/replay aggiunti; verifiche locali 117 test, lint, typecheck, build env fittizie.

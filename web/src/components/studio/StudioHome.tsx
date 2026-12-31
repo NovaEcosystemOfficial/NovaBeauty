@@ -8,6 +8,7 @@ import { useUnreadNotificationCount } from "@/components/notifications/Notificat
 import { TopHeader } from "@/components/layout/TopHeader";
 import { PendingInvitesBanner, useTeamMe } from "@/components/team/TeamAccess";
 import { ViewSwitcher } from "@/components/team/ViewSwitcher";
+import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
 import { useAuth } from "@/contexts/AuthContext";
 import { routes } from "@/lib/constants/routes";
 import { studioHubActiveSections } from "@/lib/constants/studio-hub";
@@ -22,6 +23,7 @@ export function StudioHome() {
   const { user } = useAuth();
   const { team, reloadTeam } = useTeamMe();
   const [profile, setProfile] = useState<Partial<ProfileDocument> | null>(null);
+  const [wizardOpen, setWizardOpen] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -47,6 +49,16 @@ export function StudioHome() {
         onCheckInvites={reloadTeam}
       />
       <PendingInvitesBanner invites={team?.pendingInvites ?? []} onAccepted={() => void reloadTeam()} />
+      <section className="rounded-[28px] border border-beauty-border/70 bg-beauty-elevated/90 p-5 shadow-beauty-soft">
+        <h2 className="text-[20px] font-black text-beauty-text">Wizard iniziale</h2>
+        <p className="mt-2 text-[15px] leading-6 text-beauty-muted">Rivedi intro e ruolo: estetista indipendente, centro o dipendente. Non cancella i tuoi dati.</p>
+        <button type="button" onClick={() => setWizardOpen(true)} className="mt-4 inline-flex min-h-12 items-center rounded-full bg-beauty-primary px-6 font-bold text-white shadow-beauty transition active:scale-[0.98]">
+          Rivedi intro e ruolo
+        </button>
+      </section>
+      {wizardOpen && user ? (
+        <OnboardingWizard userId={user.uid} profile={profile} pendingInvites={team?.pendingInvites ?? []} onTeamReload={reloadTeam} onDone={() => setWizardOpen(false)} replay />
+      ) : null}
       <div className="grid gap-3">
         {studioHubActiveSections.map((section) => (
           <StudioHubCard

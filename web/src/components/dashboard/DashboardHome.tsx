@@ -134,6 +134,7 @@ export function DashboardHome() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
+  const [profileLoaded, setProfileLoaded] = useState(false);
   const { team, reloadTeam } = useTeamMe();
   const [context, setContext] = useState<PhoneView | null>(null);
   useEffect(() => {
@@ -164,13 +165,14 @@ export function DashboardHome() {
       onSnapshot(
         doc(db, profilePath(user.uid)),
         (snapshot) => {
+          setProfileLoaded(true);
           setState((current) => ({
             ...current,
             profile: snapshot.exists() ? (snapshot.data() as Partial<ProfileDocument>) : null
           }));
           done();
         },
-        fail("profile")
+        (snapshotError) => { setProfileLoaded(true); fail("profile")(snapshotError); }
       ),
       onSnapshot(
         query(collection(db, clientsPath(user.uid)), orderBy("name", "asc"), limit(100)),
@@ -310,13 +312,13 @@ export function DashboardHome() {
   }
 
   const showWizard = shouldShowFirstAccessWizard({
-    profileLoaded: !loading && Boolean(state.profile) && team !== null,
+    profileLoaded: profileLoaded && team !== null,
     onboardingCompleted: state.profile?.onboardingCompleted,
     onboardingSkipped: Boolean(state.profile?.onboardingSkippedAt),
     hasMembership: Boolean(membership),
     dismissed: onboardingDismissed
   });
-  if (showWizard && user && state.profile) {
+  if (showWizard && user) {
     return (
       <OnboardingWizard
         userId={user.uid}

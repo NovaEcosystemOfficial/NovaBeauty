@@ -13,6 +13,10 @@ export function shouldShowFirstAccessWizard(input: {
   return true;
 }
 
+export function shouldShowWizardReplay(input: { replayRequested: boolean; dismissed?: boolean }): boolean {
+  return input.replayRequested && !input.dismissed;
+}
+
 export function wizardRoleDestination(role: WizardRole): "own" | "employee" {
   return role === "employee" ? "employee" : "own";
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shouldShowFirstAccessWizard, wizardRoleDestination } from "./wizard-logic";
+import { shouldShowFirstAccessWizard, shouldShowWizardReplay, wizardRoleDestination } from "./wizard-logic";
 
 describe("wizard primo accesso", () => {
   it("nuovo account incompleto vede il wizard", () => {
@@ -17,6 +17,14 @@ describe("wizard primo accesso", () => {
   });
   it("dipendente con membership entra dritta nella sua vista", () => {
     expect(shouldShowFirstAccessWizard({ profileLoaded: true, hasMembership: true })).toBe(false);
+  });
+  it("replay manuale parte anche per account esistente completo", () => {
+    expect(shouldShowWizardReplay({ replayRequested: true })).toBe(true);
+    expect(shouldShowWizardReplay({ replayRequested: true, dismissed: true })).toBe(false);
+    expect(shouldShowWizardReplay({ replayRequested: false })).toBe(false);
+  });
+  it("profilo assente ma snapshot ricevuto è primo accesso", () => {
+    expect(shouldShowFirstAccessWizard({ profileLoaded: true, onboardingCompleted: undefined, hasMembership: false })).toBe(true);
   });
   it("destinazioni separate per ruolo", () => {
     expect(wizardRoleDestination("independent")).toBe("own");

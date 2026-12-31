@@ -56,13 +56,15 @@ export function OnboardingWizard({
   profile,
   pendingInvites = [],
   onTeamReload,
-  onDone
+  onDone,
+  replay = false
 }: {
   userId: string;
   profile: Partial<ProfileDocument> | null;
   pendingInvites?: PendingInvite[];
   onTeamReload?: () => Promise<void> | void;
   onDone: () => void;
+  replay?: boolean;
 }) {
   const [phase, setPhase] = useState<Phase>("intro");
   const [introStep, setIntroStep] = useState(0);
@@ -125,6 +127,7 @@ export function OnboardingWizard({
   }
 
   async function skip() {
+    if (replay) { onDone(); return; }
     setIsSaving(true);
     setError("");
     try {
@@ -148,6 +151,7 @@ export function OnboardingWizard({
       setError("Inserisci il nome della tua attività.");
       return;
     }
+    if (replay && !window.confirm("Confermi di aggiornare ruolo e configurazione con queste scelte? I dati esistenti non vengono cancellati.")) return;
     setIsSaving(true);
     setError("");
     try {
@@ -192,7 +196,11 @@ export function OnboardingWizard({
           <p className="text-sm font-black uppercase tracking-[0.18em]">
             Beauty<span className="text-[#b4862d]">&amp;Souls</span>
           </p>
-          {phase === "intro" ? (
+          {replay ? (
+            <button type="button" className="min-h-11 rounded-full px-4 font-bold underline decoration-[#c49a3a] decoration-2 underline-offset-4" onClick={onDone}>
+              Chiudi
+            </button>
+          ) : phase === "intro" ? (
             <button type="button" className="min-h-11 rounded-full px-4 font-bold underline decoration-[#c49a3a] decoration-2 underline-offset-4" onClick={() => setPhase("role")}>
               Salta
             </button>
