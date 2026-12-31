@@ -149,12 +149,12 @@ export function OnboardingWizard({
           <button type="button" onClick={() => setMode("estetista_indipendente")} aria-pressed={mode === "estetista_indipendente"} className={cn("min-h-32 rounded-[24px] border p-4 text-left transition active:scale-[0.99]", mode === "estetista_indipendente" ? "border-beauty-primary bg-beauty-primary/12" : "border-beauty-border/70 bg-beauty-card/70")}>
             <UserRound className="size-7 text-beauty-primary" aria-hidden="true" />
             <span className="mt-3 block text-[18px] font-black text-beauty-text">Lavoro da sola</span>
-            <span className="mt-1 block text-[14px] leading-5 text-beauty-muted">Studio, domicilio o entrambi, tutto sul telefono.</span>
+            <span className="mt-1 block text-[14px] leading-5 text-beauty-muted">Estetista indipendente: studio, domicilio o entrambi, tutto sul telefono.</span>
           </button>
           <button type="button" onClick={() => setMode("centro_estetico")} aria-pressed={mode === "centro_estetico"} className={cn("min-h-32 rounded-[24px] border p-4 text-left transition active:scale-[0.99]", mode === "centro_estetico" ? "border-beauty-primary bg-beauty-primary/12" : "border-beauty-border/70 bg-beauty-card/70")}>
             <Building2 className="size-7 text-beauty-primary" aria-hidden="true" />
-            <span className="mt-3 block text-[18px] font-black text-beauty-text">Ho un centro</span>
-            <span className="mt-1 block text-[14px] leading-5 text-beauty-muted">Cabine e operatrici in agenda, gestite da te.</span>
+            <span className="mt-3 block text-[18px] font-black text-beauty-text">Ho un centro estetico</span>
+            <span className="mt-1 block text-[14px] leading-5 text-beauty-muted">Gestionale completo su desktop; sul telefono companion e vista per le dipendenti.</span>
           </button>
           <button type="button" onClick={() => void joinAsEmployee()} disabled={isSaving} className="min-h-32 rounded-[24px] border border-beauty-border/70 bg-beauty-card/70 p-4 text-left transition active:scale-[0.99] disabled:opacity-60">
             <UsersRound className="size-7 text-beauty-primary" aria-hidden="true" />

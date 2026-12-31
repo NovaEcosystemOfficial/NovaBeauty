@@ -16,6 +16,8 @@ import { useEffect, useMemo, useState } from "react";
 import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
 import { EmployeeView } from "@/components/team/EmployeeView";
 import { PendingInvitesBanner, useTeamMe } from "@/components/team/TeamAccess";
+import { ViewSwitcher } from "@/components/team/ViewSwitcher";
+import { parsePhoneView, resolvePhoneView, type PhoneView } from "@/lib/team/view-context";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { routes } from "@/lib/constants/routes";
@@ -113,7 +115,7 @@ function whatsappRecallUrl(client: ClientDocument, businessName: string) {
 
 function profileSubtitle(profile: Partial<ProfileDocument> | null) {
   const parts: string[] = [];
-  if (profile?.aestheticMode === "centro_estetico") parts.push("Centro estetico");
+  if (profile?.aestheticMode === "centro_estetico") parts.push("Centro · companion titolare");
   if (profile?.aestheticMode === "estetista_indipendente") parts.push("Estetista indipendente");
   if (profile?.workLocation === "studio") parts.push("ricevi a casa/studio");
   if (profile?.workLocation === "domicilio") parts.push("vai a domicilio");
@@ -133,7 +135,18 @@ export function DashboardHome() {
   const [error, setError] = useState("");
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const { team, reloadTeam } = useTeamMe();
-  const [context, setContext] = useState<"own" | "employee" | null>(null);
+  const [context, setContext] = useState<PhoneView | null>(null);
+  const selectContext = (view: PhoneView) => {
+    setContext(view);
+    if (user) window.localStorage.setItem(`beautysouls-phone-view-${user.uid}`, view);
+  };
+  useEffect(() => {
+    if (!user) return;
+    const requested = parsePhoneView(new URLSearchParams(window.location.search).get("vista"));
+    const stored = parsePhoneView(window.localStorage.getItem(`beautysouls-phone-view-${user.uid}`));
+    if (requested) setContext(requested);
+    else if (stored) setContext(stored);
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
@@ -284,22 +297,25 @@ export function DashboardHome() {
 
   const membership = team?.memberships[0] ?? null;
   const hasOwnBusiness = Boolean(state.profile?.onboardingCompleted && state.profile?.businessName);
-  const showEmployee =
-    Boolean(membership) && (context === "employee" || (context === null && !hasOwnBusiness && !loading));
+  const activeView = resolvePhoneView({
+    requested: context,
+    hasMembership: Boolean(membership),
+    hasOwnBusiness
+  });
+  const showEmployee = Boolean(membership) && activeView === "employee" && !loading;
 
   if (showEmployee && membership) {
     return (
       <div className="mx-auto w-full min-w-0 max-w-[430px] space-y-5 pb-4 animate-fade-up lg:max-w-3xl">
         <PendingInvitesBanner invites={team?.pendingInvites ?? []} onAccepted={() => void reloadTeam()} />
-        {hasOwnBusiness ? (
-          <button
-            type="button"
-            onClick={() => setContext("own")}
-            className="min-h-12 rounded-full border border-beauty-border bg-beauty-elevated px-5 text-[15px] font-bold text-beauty-text"
-          >
-            ← Torna alla mia attività
-          </button>
-        ) : null}
+        <ViewSwitcher
+          active="employee"
+          ownMode={state.profile?.aestheticMode}
+          membership={membership}
+          pendingInvitesCount={team?.pendingInvites.length ?? 0}
+          onSelect={selectContext}
+          onCheckInvites={reloadTeam}
+        />
         <EmployeeView membership={membership} />
       </div>
     );
@@ -344,23 +360,14 @@ export function DashboardHome() {
 
       <PendingInvitesBanner invites={team?.pendingInvites ?? []} onAccepted={() => void reloadTeam()} />
 
-      {membership && hasOwnBusiness ? (
-        <button
-          type="button"
-          onClick={() => setContext("employee")}
-          className="flex min-h-14 w-full items-center justify-between gap-3 rounded-[24px] border border-beauty-primary/40 bg-beauty-primary/10 px-5 text-left shadow-beauty-soft"
-        >
-          <span>
-            <span className="block text-[16px] font-black text-beauty-text">
-              Vista dipendente · {membership.businessName || "Centro"}
-            </span>
-            <span className="block text-[13px] text-beauty-muted">
-              I tuoi appuntamenti come operatrice, separati dalla tua attività.
-            </span>
-          </span>
-          <ChevronRight className="size-5 shrink-0 text-beauty-primary" aria-hidden="true" />
-        </button>
-      ) : null}
+      <ViewSwitcher
+        active="own"
+        ownMode={state.profile?.aestheticMode}
+        membership={membership}
+        pendingInvitesCount={team?.pendingInvites.length ?? 0}
+        onSelect={selectContext}
+        onCheckInvites={reloadTeam}
+      />
 
       {!loading && user && state.profile && !state.profile.onboardingCompleted && !state.profile.onboardingSkippedAt && !onboardingDismissed && !membership ? (
         <OnboardingWizard
