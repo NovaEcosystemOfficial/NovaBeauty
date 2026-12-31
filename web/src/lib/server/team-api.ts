@@ -13,7 +13,8 @@ import {
   type OperatorStatus,
   type TeamRole
 } from "@/lib/team/team-membership";
-import { getAdminAuth, getAdminFirestore, ServerConfigurationError } from "./firebase-admin";
+import { createVerify } from "node:crypto";
+import { getAdminFirestore, ServerConfigurationError } from "./firebase-admin";
 
 /**
  * API dipendenti: unico canale di accesso della dipendente ai dati del
@@ -39,24 +40,77 @@ export class TeamHttpError extends Error {
 
 export type VerifiedAccount = { uid: string; email: string };
 
+/**
+ * Verifica ID token Firebase senza firebase-admin/auth: quel modulo rompe
+ * il bundling Vercel (jwks-rsa -> jose ESM, ERR_REQUIRE_ESM a runtime).
+ * Verifica RS256 contro i certificati pubblici Google securetoken,
+ * con controllo iss/aud/exp/sub come da documentazione Firebase.
+ */
+let certCache: { certs: Record<string, string>; expiresAt: number } | null = null;
+
+async function googleSecureTokenCerts(): Promise<Record<string, string>> {
+  if (certCache && certCache.expiresAt > Date.now()) return certCache.certs;
+  const response = await fetch(
+    "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com"
+  );
+  if (!response.ok) throw new TeamHttpError(503, "Verifica sessione non disponibile. Riprova.");
+  const certs = (await response.json()) as Record<string, string>;
+  const maxAge = /max-age=(\d+)/.exec(response.headers.get("cache-control") ?? "");
+  certCache = { certs, expiresAt: Date.now() + (maxAge ? Number(maxAge[1]) * 1000 : 3600_000) };
+  return certs;
+}
+
+function decodeJwtPart(part: string): Record<string, unknown> {
+  return JSON.parse(Buffer.from(part, "base64url").toString("utf8")) as Record<string, unknown>;
+}
+
 export async function verifyAccount(request: Request): Promise<VerifiedAccount> {
   const header = request.headers.get("authorization") ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
   if (!token) {
     throw new TeamHttpError(401, "Accesso richiesto: sessione non valida.");
   }
-  let decoded;
-  try {
-    decoded = await getAdminAuth().verifyIdToken(token);
-  } catch (error) {
-    if (error instanceof ServerConfigurationError) throw error;
-    throw new TeamHttpError(401, "Sessione scaduta o non valida: accedi di nuovo.");
+  const projectId =
+    process.env.FIREBASE_ADMIN_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  if (!projectId) {
+    throw new ServerConfigurationError("Configurazione server mancante: FIREBASE_ADMIN_PROJECT_ID");
   }
-  const email = normalizeEmail(decoded.email);
+  const parts = token.split(".");
+  if (parts.length !== 3) throw new TeamHttpError(401, "Sessione non valida: accedi di nuovo.");
+  let jwtHeader: Record<string, unknown>;
+  let payload: Record<string, unknown>;
+  try {
+    jwtHeader = decodeJwtPart(parts[0]);
+    payload = decodeJwtPart(parts[1]);
+  } catch {
+    throw new TeamHttpError(401, "Sessione non valida: accedi di nuovo.");
+  }
+  if (jwtHeader.alg !== "RS256" || typeof jwtHeader.kid !== "string") {
+    throw new TeamHttpError(401, "Sessione non valida: accedi di nuovo.");
+  }
+  const certs = await googleSecureTokenCerts();
+  const cert = certs[jwtHeader.kid];
+  if (!cert) throw new TeamHttpError(401, "Sessione non valida: accedi di nuovo.");
+  const verifier = createVerify("RSA-SHA256");
+  verifier.update(`${parts[0]}.${parts[1]}`);
+  const signatureOk = verifier.verify(cert, Buffer.from(parts[2], "base64url"));
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const valid =
+    signatureOk &&
+    payload.iss === `https://securetoken.google.com/${projectId}` &&
+    payload.aud === projectId &&
+    typeof payload.exp === "number" &&
+    payload.exp > nowSeconds &&
+    typeof payload.iat === "number" &&
+    payload.iat <= nowSeconds + 300 &&
+    typeof payload.sub === "string" &&
+    payload.sub.length > 0;
+  if (!valid) throw new TeamHttpError(401, "Sessione scaduta o non valida: accedi di nuovo.");
+  const email = normalizeEmail(typeof payload.email === "string" ? payload.email : "");
   if (!email) {
     throw new TeamHttpError(403, "Account senza email: non può essere collegato a un centro.");
   }
-  return { uid: decoded.uid, email };
+  return { uid: payload.sub as string, email };
 }
 
 export function teamErrorResponse(error: unknown, fallback: string) {
