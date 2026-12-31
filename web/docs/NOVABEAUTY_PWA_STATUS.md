@@ -178,3 +178,12 @@ Lato PWA implementata l'API di sincronizzazione per il gestionale desktop della 
 - Titolare centro: gestionale completo su desktop; sul telefono l'attività esistente è etichettata secondariamente "Centro · companion titolare", dati invariati. Niente "vista titolare" come modalità telefono principale.
 - Account misto indipendente/titolare + dipendente: cambio contesto senza logout, scelta ricordata per account e via `?vista=dipendente|indipendente`; vista dipendente senza incassi/statistiche/magazzino completo. Solo dipendente entra dritta in vista dipendente; solo indipendente nella dashboard completa.
 - Onboarding "Come lavori?" allineato: Lavoro da sola / Ho un centro estetico (desktop completo, telefono companion/dipendenti) / Lavoro in un centro.
+
+## Wizard primo accesso separato per ruolo — 31 dicembre 2026
+
+- Fabio ha chiesto un wizard proprio: estetista indipendente e dipendente non devono vedere la stessa schermata. Primo accesso profilo incompleto: wizard a tutto schermo stile intro demo crema/verde/oro, 3 schermate saltabili, poi "Come lavori?" con tre esperienze separate.
+- Lavoro da sola / Estetista indipendente: setup nome attività, studio/domicilio/entrambi, orari; entra nella dashboard completa senza card dipendente in Home.
+- Ho un centro estetico: spiega desktop titolare + dipendenti PWA, setup centro/cabine/orari, entra companion; inviti dipendenti da Studio.
+- Lavoro in un centro / Dipendente: schermata separata invito, controlla/accetta invito email, entra solo vista dipendente; nessun gestionale completo, incassi, magazzino o statistiche. Invito esistente proposto nel wizard.
+- Account esistenti completi o che hanno saltato: niente wizard forzato a ogni login; membership attiva entra dritta in vista dipendente. Home pulita per ruolo; "Cambia vista" spostato in Studio per account misti/cambio consapevole, rimosso da Home e pagina dipendente.
+- Logica pura `src/lib/onboarding/wizard-logic.ts` con test; verifiche locali 115 test, lint, typecheck, build env fittizie.

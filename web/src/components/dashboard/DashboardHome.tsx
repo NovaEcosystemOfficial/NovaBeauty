@@ -16,8 +16,8 @@ import { useEffect, useMemo, useState } from "react";
 import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
 import { EmployeeView } from "@/components/team/EmployeeView";
 import { PendingInvitesBanner, useTeamMe } from "@/components/team/TeamAccess";
-import { ViewSwitcher } from "@/components/team/ViewSwitcher";
 import { parsePhoneView, resolvePhoneView, type PhoneView } from "@/lib/team/view-context";
+import { shouldShowFirstAccessWizard } from "@/lib/onboarding/wizard-logic";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { routes } from "@/lib/constants/routes";
@@ -136,10 +136,6 @@ export function DashboardHome() {
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const { team, reloadTeam } = useTeamMe();
   const [context, setContext] = useState<PhoneView | null>(null);
-  const selectContext = (view: PhoneView) => {
-    setContext(view);
-    if (user) window.localStorage.setItem(`beautysouls-phone-view-${user.uid}`, view);
-  };
   useEffect(() => {
     if (!user) return;
     const requested = parsePhoneView(new URLSearchParams(window.location.search).get("vista"));
@@ -308,16 +304,27 @@ export function DashboardHome() {
     return (
       <div className="mx-auto w-full min-w-0 max-w-[430px] space-y-5 pb-4 animate-fade-up lg:max-w-3xl">
         <PendingInvitesBanner invites={team?.pendingInvites ?? []} onAccepted={() => void reloadTeam()} />
-        <ViewSwitcher
-          active="employee"
-          ownMode={state.profile?.aestheticMode}
-          membership={membership}
-          pendingInvitesCount={team?.pendingInvites.length ?? 0}
-          onSelect={selectContext}
-          onCheckInvites={reloadTeam}
-        />
         <EmployeeView membership={membership} />
       </div>
+    );
+  }
+
+  const showWizard = shouldShowFirstAccessWizard({
+    profileLoaded: !loading && Boolean(state.profile) && team !== null,
+    onboardingCompleted: state.profile?.onboardingCompleted,
+    onboardingSkipped: Boolean(state.profile?.onboardingSkippedAt),
+    hasMembership: Boolean(membership),
+    dismissed: onboardingDismissed
+  });
+  if (showWizard && user && state.profile) {
+    return (
+      <OnboardingWizard
+        userId={user.uid}
+        profile={state.profile}
+        pendingInvites={team?.pendingInvites ?? []}
+        onTeamReload={reloadTeam}
+        onDone={() => setOnboardingDismissed(true)}
+      />
     );
   }
 
@@ -360,22 +367,6 @@ export function DashboardHome() {
 
       <PendingInvitesBanner invites={team?.pendingInvites ?? []} onAccepted={() => void reloadTeam()} />
 
-      <ViewSwitcher
-        active="own"
-        ownMode={state.profile?.aestheticMode}
-        membership={membership}
-        pendingInvitesCount={team?.pendingInvites.length ?? 0}
-        onSelect={selectContext}
-        onCheckInvites={reloadTeam}
-      />
-
-      {!loading && user && state.profile && !state.profile.onboardingCompleted && !state.profile.onboardingSkippedAt && !onboardingDismissed && !membership ? (
-        <OnboardingWizard
-          userId={user.uid}
-          profile={state.profile}
-          onDone={() => setOnboardingDismissed(true)}
-        />
-      ) : null}
 
       <nav
         aria-label="Sezioni principali"
