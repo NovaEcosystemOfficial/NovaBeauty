@@ -1,7 +1,6 @@
 import { FieldValue, Timestamp, type Firestore } from "firebase-admin/firestore";
 import { NextResponse } from "next/server";
-import { planServiceConsumption } from "@/lib/magazzino/inventory";
-import { planPackageSessionDeduction, packageRemainingSessions } from "@/lib/packages/treatment-packages";
+import { packageRemainingSessions } from "@/lib/packages/treatment-packages";
 import {
   canAcceptInvite,
   canEmployeeAct,
@@ -14,6 +13,10 @@ import {
   type TeamRole
 } from "@/lib/team/team-membership";
 import { createVerify } from "node:crypto";
+import {
+  completeAppointmentAdmin,
+  CompleteAppointmentError
+} from "./complete-appointment-admin";
 import { getAdminFirestore, ServerConfigurationError } from "./firebase-admin";
 
 /**
@@ -536,151 +539,23 @@ export async function employeeAppointmentAction(
     return { ok: true };
   }
 
-  // complete: stessa logica idempotente della titolare, lato Admin.
-  const result = await db.runTransaction(async (transaction) => {
-    const fresh = await transaction.get(appointmentRef);
-    if (!fresh.exists) throw new TeamHttpError(404, "Appuntamento non trovato.");
-    const data = fresh.data() as Record<string, unknown>;
-    if (data.operatorId !== input.operatorId) {
-      throw new TeamHttpError(403, "Questo appuntamento non è assegnato a te.");
-    }
-    if (data.status === "Annullato") {
-      throw new TeamHttpError(409, "Non puoi completare un appuntamento annullato.");
-    }
-    if (
-      data.status === "Completato" &&
-      data.stockDeductedAt &&
-      (!data.packageId || data.packageSessionDeductedAt)
-    ) {
-      return { alreadyCompleted: true, packageRemainingAfter: (data.packageRemainingAfter as number) ?? null };
-    }
-
-    const serviceRef = data.serviceId
-      ? db.doc(`novabeautyUsers/${input.ownerUid}/services/${data.serviceId}`)
-      : null;
-    const clientRef = data.clientId
-      ? db.doc(`novabeautyUsers/${input.ownerUid}/clients/${data.clientId}`)
-      : null;
-    const packageRef = data.packageId
-      ? db.doc(`novabeautyUsers/${input.ownerUid}/treatmentPackages/${data.packageId}`)
-      : null;
-    const [serviceSnapshot, clientSnapshot, packageSnapshot] = await Promise.all([
-      serviceRef ? transaction.get(serviceRef) : Promise.resolve(null),
-      clientRef ? transaction.get(clientRef) : Promise.resolve(null),
-      packageRef ? transaction.get(packageRef) : Promise.resolve(null)
-    ]);
-    const treatmentPackage = packageSnapshot?.exists ? packageSnapshot.data() : null;
-    if (data.packageId && !treatmentPackage) {
-      throw new TeamHttpError(409, "Pacchetto collegato non trovato: avvisa la titolare.");
-    }
-    const appointmentDate =
-      data.date instanceof Timestamp ? data.date.toDate() : new Date(String(data.date));
-    let packagePlan = null;
-    if (treatmentPackage && !data.packageSessionDeductedAt) {
-      try {
-        packagePlan = planPackageSessionDeduction(
-          treatmentPackage as never,
-          String(data.clientId),
-          appointmentDate
-        );
-      } catch (error) {
-        throw new TeamHttpError(409, error instanceof Error ? error.message : "Pacchetto non utilizzabile.");
-      }
-    }
-    const consumptions = data.stockDeductedAt
-      ? []
-      : ((serviceSnapshot?.exists ? serviceSnapshot.data()?.consumptions : []) ?? []);
-    const productRefs = consumptions.map((item: { productId: string }) =>
-      db.doc(`novabeautyUsers/${input.ownerUid}/products/${item.productId}`)
-    );
-    const productSnapshots = await Promise.all(
-      productRefs.map((ref: ReturnType<Firestore["doc"]>) => transaction.get(ref))
-    );
-    const products = productSnapshots.flatMap((snapshot, index) =>
-      snapshot.exists
-        ? [
-            {
-              id: consumptions[index].productId,
-              ...(snapshot.data() as Record<string, unknown>),
-              minimumQuantity: (snapshot.data()?.minimumQuantity as number) ?? 0,
-              supplierName: (snapshot.data()?.supplierNameSnapshot as string) ?? null
-            }
-          ]
-        : []
-    );
-    const missing = consumptions.filter(
-      (item: { productId: string }) => !products.some((product) => product.id === item.productId)
-    );
-    if (missing.length) {
-      throw new TeamHttpError(409, "Prodotto collegato non trovato: avvisa la titolare.");
-    }
-    const plan = planServiceConsumption(consumptions, products as never);
-    if (!plan.ok) {
-      const details = plan.shortages
-        .map((item) => `${item.product.name}: servono ${item.required}, disponibili ${item.available}`)
-        .join("; ");
-      throw new TeamHttpError(409, `Giacenza insufficiente. ${details}.`);
-    }
-
-    for (const line of plan.lines) {
-      const productRef = db.doc(`novabeautyUsers/${input.ownerUid}/products/${line.product.id}`);
-      const quantityAfter = Math.round((line.product.quantity - line.quantity) * 1000) / 1000;
-      transaction.update(productRef, { quantity: quantityAfter, updatedAt: now });
-      const movementRef = db.collection(`novabeautyUsers/${input.ownerUid}/stockMovements`).doc();
-      transaction.set(movementRef, {
-        ownerId: input.ownerUid,
-        syncId: movementRef.id,
-        type: "consumo_servizio",
-        date: Timestamp.now(),
-        productId: line.product.id,
-        productNameSnapshot: line.product.name,
-        quantity: line.quantity,
-        quantityBefore: line.product.quantity,
-        quantityAfter,
-        unit: line.unit,
-        reason: `Consumo per ${data.serviceName}`,
-        referenceId: input.appointmentId,
-        operatorName: employeeName,
-        notes: `Costo prodotti ${line.totalCost.toFixed(2)} EUR`,
-        createdAt: now,
-        updatedAt: now
-      });
-    }
-    if (packageRef && packagePlan) {
-      transaction.update(packageRef, {
-        usedSessions: packagePlan.usedSessions,
-        remainingSessions: packagePlan.remainingAfter,
-        status: packagePlan.remainingAfter <= 0 ? "exhausted" : "active",
-        updatedAt: now
-      });
-    }
-    transaction.update(appointmentRef, {
-      status: "Completato",
-      completedByOperatorId: input.operatorId,
-      stockDeductedAt: data.stockDeductedAt ?? Timestamp.now(),
-      productCostSnapshot: data.stockDeductedAt ? ((data.productCostSnapshot as number) ?? 0) : plan.totalCost,
-      packageRemainingAfter: packagePlan
-        ? packagePlan.remainingAfter
-        : ((data.packageRemainingAfter as number) ?? null),
-      packageSessionDeductedAt: data.packageSessionDeductedAt ?? (packagePlan ? Timestamp.now() : null),
-      updatedAt: now
+  // complete: stessa logica idempotente della titolare, lato Admin
+  // (logica condivisa col sync desktop in complete-appointment-admin).
+  let result: { alreadyCompleted: boolean; packageRemainingAfter: number | null };
+  try {
+    result = await completeAppointmentAdmin({
+      db,
+      ownerUid: input.ownerUid,
+      appointmentId: input.appointmentId,
+      operatorId: input.operatorId,
+      operatorName: employeeName
     });
-    if (clientRef && clientSnapshot?.exists && data.status !== "Completato") {
-      const client = clientSnapshot.data() as Record<string, unknown>;
-      transaction.update(clientRef, {
-        appointmentsCount: ((client.appointmentsCount as number) ?? 0) + 1,
-        totalSpent: ((client.totalSpent as number) ?? 0) + ((data.price as number) ?? 0),
-        lastVisit: data.date,
-        updatedAt: now
-      });
+  } catch (error) {
+    if (error instanceof CompleteAppointmentError) {
+      throw new TeamHttpError(error.status, error.message);
     }
-    return {
-      alreadyCompleted: false,
-      packageRemainingAfter: packagePlan
-        ? packagePlan.remainingAfter
-        : ((data.packageRemainingAfter as number) ?? null)
-    };
-  });
+    throw error;
+  }
 
   if (!result.alreadyCompleted) {
     await notifyOwner(
