@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   EMPLOYEE_POLL_INTERVAL_MS,
+  EMPLOYEE_TAB_CHANGE_EVENT,
   capitalizeDisplayName,
   dedupeAppointments,
   employeeNavigation,
@@ -23,8 +24,15 @@ describe("employee view", () => {
       "Appuntamenti",
       "Profilo"
     ]);
+    expect(employeeNavigation.map((item) => item.href)).toEqual([
+      "/dipendente#oggi",
+      "/dipendente#appuntamenti",
+      "/dipendente#profilo"
+    ]);
+    expect(EMPLOYEE_TAB_CHANGE_EVENT).toBe("beautysouls-employee-tab-change");
     expect(parseEmployeeTab("#profilo")).toBe("profilo");
     expect(parseEmployeeTab("#appuntamenti")).toBe("appuntamenti");
+    expect(parseEmployeeTab("#oggi")).toBe("oggi");
     expect(parseEmployeeTab("")).toBe("oggi");
   });
 

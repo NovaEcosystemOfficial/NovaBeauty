@@ -2,6 +2,8 @@ export const EMPLOYEE_POLL_INTERVAL_MS = 20_000;
 
 export type EmployeeTab = "oggi" | "appuntamenti" | "profilo";
 
+export const EMPLOYEE_TAB_CHANGE_EVENT = "beautysouls-employee-tab-change";
+
 export const employeeNavigation = [
   { label: "Oggi", href: "/dipendente#oggi", tab: "oggi" },
   { label: "Appuntamenti", href: "/dipendente#appuntamenti", tab: "appuntamenti" },

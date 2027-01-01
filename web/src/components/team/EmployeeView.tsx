@@ -22,6 +22,7 @@ import { db } from "@/lib/firebase/client";
 import { profilePath } from "@/lib/firebase/paths";
 import {
   EMPLOYEE_POLL_INTERVAL_MS,
+  EMPLOYEE_TAB_CHANGE_EVENT,
   capitalizeDisplayName,
   dedupeAppointments,
   findNewAppointmentIds,
@@ -114,9 +115,20 @@ export function EmployeeView({ membership }: { membership: MembershipRecord }) {
 
   useEffect(() => {
     const syncTab = () => setTab(parseEmployeeTab(window.location.hash));
+    const syncSelectedTab = (event: Event) => {
+      const selectedTab = (event as CustomEvent<EmployeeTab>).detail;
+      if (selectedTab) setTab(selectedTab);
+      else syncTab();
+    };
     syncTab();
     window.addEventListener("hashchange", syncTab);
-    return () => window.removeEventListener("hashchange", syncTab);
+    window.addEventListener("popstate", syncTab);
+    window.addEventListener(EMPLOYEE_TAB_CHANGE_EVENT, syncSelectedTab);
+    return () => {
+      window.removeEventListener("hashchange", syncTab);
+      window.removeEventListener("popstate", syncTab);
+      window.removeEventListener(EMPLOYEE_TAB_CHANGE_EVENT, syncSelectedTab);
+    };
   }, []);
 
   useEffect(() => {

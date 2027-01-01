@@ -12,7 +12,12 @@ import { mainNavigation } from "@/lib/constants/navigation";
 import { isStudioSectionPath, routes } from "@/lib/constants/routes";
 import { db } from "@/lib/firebase/client";
 import { profilePath } from "@/lib/firebase/paths";
-import { employeeNavigation, parseEmployeeTab, type EmployeeTab } from "@/lib/team/employee-view";
+import {
+  EMPLOYEE_TAB_CHANGE_EVENT,
+  employeeNavigation,
+  parseEmployeeTab,
+  type EmployeeTab
+} from "@/lib/team/employee-view";
 import { parsePhoneView, resolvePhoneView } from "@/lib/team/view-context";
 import { cn } from "@/lib/utils/cn";
 import type { ProfileDocument } from "@/types/firestore";
@@ -54,12 +59,21 @@ export function BottomNavigation() {
       setStoredView(requested || stored);
       setEmployeeTab(parseEmployeeTab(window.location.hash));
     };
+    const syncEmployeeTab = (event: Event) => {
+      const tab = (event as CustomEvent<EmployeeTab>).detail;
+      if (tab) setEmployeeTab(tab);
+      else sync();
+    };
     sync();
     window.addEventListener("hashchange", sync);
+    window.addEventListener("popstate", sync);
+    window.addEventListener(EMPLOYEE_TAB_CHANGE_EVENT, syncEmployeeTab);
     window.addEventListener("storage", sync);
     window.addEventListener("beautysouls-phone-view-change", sync);
     return () => {
       window.removeEventListener("hashchange", sync);
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener(EMPLOYEE_TAB_CHANGE_EVENT, syncEmployeeTab);
       window.removeEventListener("storage", sync);
       window.removeEventListener("beautysouls-phone-view-change", sync);
     };
@@ -76,7 +90,7 @@ export function BottomNavigation() {
 
   if (employeeMode) {
     return (
-      <nav aria-label="Navigazione dipendente" className="fixed inset-x-0 bottom-0 z-40 border-t border-beauty-border/80 bg-beauty-surface/88 shadow-beauty-floating backdrop-blur-xl">
+      <nav aria-label="Navigazione dipendente" className="fixed inset-x-0 bottom-0 z-50 border-t border-beauty-border/80 bg-beauty-surface/88 shadow-beauty-floating backdrop-blur-xl">
         <div className="mx-auto grid h-16 max-w-md grid-cols-3 pb-[max(env(safe-area-inset-bottom),0px)]">
           {employeeNavigation.map((item) => {
             const Icon = employeeIcons[item.tab];
@@ -86,8 +100,14 @@ export function BottomNavigation() {
                 key={item.tab}
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
+                onClick={() => {
+                  setEmployeeTab(item.tab);
+                  window.dispatchEvent(
+                    new CustomEvent<EmployeeTab>(EMPLOYEE_TAB_CHANGE_EVENT, { detail: item.tab })
+                  );
+                }}
                 className={cn(
-                  "flex flex-col items-center justify-center gap-1 text-[12px] text-beauty-muted transition",
+                  "flex min-h-16 touch-manipulation flex-col items-center justify-center gap-1 text-[12px] text-beauty-muted transition",
                   isActive && "text-beauty-primary"
                 )}
               >
