@@ -2,11 +2,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Calendar, Home, PanelsTopLeft, Scissors, Users } from "lucide-react";
+import { doc, onSnapshot } from "firebase/firestore";
+import { Calendar, CalendarDays, Home, PanelsTopLeft, Scissors, UserRound, Users } from "lucide-react";
+import { useEffect, useState } from "react";
 import { NotificationBadge } from "@/components/notifications/NotificationBadge";
+import { useTeamMe } from "@/components/team/TeamAccess";
+import { useAuth } from "@/contexts/AuthContext";
 import { mainNavigation } from "@/lib/constants/navigation";
-import { isStudioSectionPath } from "@/lib/constants/routes";
+import { isStudioSectionPath, routes } from "@/lib/constants/routes";
+import { db } from "@/lib/firebase/client";
+import { profilePath } from "@/lib/firebase/paths";
+import { employeeNavigation, parseEmployeeTab, type EmployeeTab } from "@/lib/team/employee-view";
+import { parsePhoneView, resolvePhoneView } from "@/lib/team/view-context";
 import { cn } from "@/lib/utils/cn";
+import type { ProfileDocument } from "@/types/firestore";
 
 const icons = {
   home: Home,
@@ -16,8 +25,83 @@ const icons = {
   studio: PanelsTopLeft
 };
 
+const employeeIcons: Record<EmployeeTab, typeof Home> = {
+  oggi: CalendarDays,
+  appuntamenti: Calendar,
+  profilo: UserRound
+};
+
 export function BottomNavigation() {
   const pathname = usePathname();
+  const { user } = useAuth();
+  const { team } = useTeamMe();
+  const [profile, setProfile] = useState<Partial<ProfileDocument> | null>(null);
+  const [storedView, setStoredView] = useState<ReturnType<typeof parsePhoneView>>(null);
+  const [employeeTab, setEmployeeTab] = useState<EmployeeTab>("oggi");
+
+  useEffect(() => {
+    if (!user) return;
+    return onSnapshot(doc(db, profilePath(user.uid)), (snapshot) => {
+      setProfile(snapshot.exists() ? (snapshot.data() as Partial<ProfileDocument>) : null);
+    });
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    const sync = () => {
+      const requested = parsePhoneView(new URLSearchParams(window.location.search).get("vista"));
+      const stored = parsePhoneView(window.localStorage.getItem(`beautysouls-phone-view-${user.uid}`));
+      setStoredView(requested || stored);
+      setEmployeeTab(parseEmployeeTab(window.location.hash));
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    window.addEventListener("storage", sync);
+    window.addEventListener("beautysouls-phone-view-change", sync);
+    return () => {
+      window.removeEventListener("hashchange", sync);
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("beautysouls-phone-view-change", sync);
+    };
+  }, [user, pathname]);
+
+  const hasMembership = Boolean(team?.memberships[0]);
+  const hasOwnBusiness = Boolean(profile?.onboardingCompleted && profile?.businessName);
+  const activeView = resolvePhoneView({
+    requested: pathname === routes.dipendente ? "employee" : storedView,
+    hasMembership,
+    hasOwnBusiness
+  });
+  const employeeMode = hasMembership && activeView === "employee";
+
+  if (employeeMode) {
+    return (
+      <nav aria-label="Navigazione dipendente" className="fixed inset-x-0 bottom-0 z-40 border-t border-beauty-border/80 bg-beauty-surface/88 shadow-beauty-floating backdrop-blur-xl">
+        <div className="mx-auto grid h-16 max-w-md grid-cols-3 pb-[max(env(safe-area-inset-bottom),0px)]">
+          {employeeNavigation.map((item) => {
+            const Icon = employeeIcons[item.tab];
+            const isActive = employeeTab === item.tab;
+            return (
+              <Link
+                key={item.tab}
+                href={item.href}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
+                  "flex flex-col items-center justify-center gap-1 text-[12px] text-beauty-muted transition",
+                  isActive && "text-beauty-primary"
+                )}
+              >
+                <span className={cn("grid size-8 place-items-center rounded-full", isActive && "bg-beauty-primary/12")}>
+                  <Icon aria-hidden="true" className="size-5" />
+                </span>
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    );
+  }
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-beauty-border/80 bg-beauty-surface/88 shadow-beauty-floating backdrop-blur-xl">

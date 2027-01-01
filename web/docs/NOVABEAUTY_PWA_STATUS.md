@@ -202,3 +202,11 @@ Lato PWA implementata l'API di sincronizzazione per il gestionale desktop della 
 - `PATCH /api/team/invites` (titolare): `{ operatorId, action: "disable"|"enable"|"remove" }`, risposta `{ ok: true, operatorId, status }` (`status: "removed"` per remove, altrimenti `disabled|active|invited`).
 - Logica pura `toOwnerInviteSummaries` in `src/lib/team/team-membership.ts` con test (ordinamento, default sicuri, niente memberUid); `listOwnerInvites` in `src/lib/server/team-api.ts` (max 1000 operatori).
 - Verifiche locali: 118 test Vitest, lint, typecheck, build env fittizie ok.
+
+## Vista dipendente separata e auto-refresh — 1 gennaio 2027
+
+- Collaudo Fabio: invito desktop→PWA e appuntamento assegnato funzionano, ma la dipendente doveva ricaricare manualmente l'app e vedeva ancora la navigazione gestionale completa (Clienti/Agenda/Servizi/Studio).
+- Agenda dipendente: polling leggero ogni 20 secondi solo con app visibile e online, refresh immediato a focus, ritorno visibile e ritorno online; indicatore "Aggiornato alle HH:MM", avviso nuovi appuntamenti, deduplica per id e nessuna sovrapposizione di richieste.
+- Shell dipendente separata: barra inferiore solo Oggi / Appuntamenti / Profilo. Profilo con nome capitalizzato, centro, ruolo, stato notifiche onesto (push non ancora attive), Esci; cambio alla propria attività solo discreto in Profilo per account misti. Account solo dipendente non vede l'attività indipendente.
+- Studio titolare/indipendente: rimossa la card grande "Cambia vista"; se esiste membership resta solo una riga discreta "Vista dipendente · Apri".
+- Dettaglio appuntamento invariato e limitato: cliente, trattamento, cabina, note/allergie/controindicazioni/preferenze necessarie, pacchetto residue, Inizia/Completa/Segnala problema. Sicurezza API dipendente invariata.

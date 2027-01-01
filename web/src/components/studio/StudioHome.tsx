@@ -7,7 +7,6 @@ import { StudioHubCard } from "@/components/studio/StudioHubCard";
 import { useUnreadNotificationCount } from "@/components/notifications/NotificationBadge";
 import { TopHeader } from "@/components/layout/TopHeader";
 import { PendingInvitesBanner, useTeamMe } from "@/components/team/TeamAccess";
-import { ViewSwitcher } from "@/components/team/ViewSwitcher";
 import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
 import { useAuth } from "@/contexts/AuthContext";
 import { routes } from "@/lib/constants/routes";
@@ -40,14 +39,21 @@ export function StudioHome() {
   return (
     <div className="space-y-5">
       <TopHeader title="Studio" subtitle="Gestisci attività, strumenti e preferenze Beauty&Souls." />
-      <ViewSwitcher
-        active="own"
-        ownMode={profile?.aestheticMode}
-        membership={team?.memberships[0] ?? null}
-        pendingInvitesCount={team?.pendingInvites.length ?? 0}
-        onSelect={selectView}
-        onCheckInvites={reloadTeam}
-      />
+      {team?.memberships[0] ? (
+        <button
+          type="button"
+          onClick={() => selectView("employee")}
+          className="flex min-h-14 w-full items-center justify-between gap-3 rounded-[24px] border border-beauty-border/70 bg-beauty-elevated/90 px-5 text-left shadow-beauty-soft transition active:scale-[0.99]"
+        >
+          <span>
+            <span className="block text-[15px] font-black text-beauty-text">Vista dipendente</span>
+            <span className="mt-0.5 block text-[13px] text-beauty-muted">
+              {team.memberships[0].businessName || "Centro collegato"} · solo i tuoi appuntamenti
+            </span>
+          </span>
+          <span className="shrink-0 text-[14px] font-black text-beauty-primary">Apri</span>
+        </button>
+      ) : null}
       <PendingInvitesBanner invites={team?.pendingInvites ?? []} onAccepted={() => void reloadTeam()} />
       <section className="rounded-[28px] border border-beauty-border/70 bg-beauty-elevated/90 p-5 shadow-beauty-soft">
         <h2 className="text-[20px] font-black text-beauty-text">Wizard iniziale</h2>
